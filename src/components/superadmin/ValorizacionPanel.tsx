@@ -6,18 +6,19 @@ import {
   buildMatrixFromServer,
   checkValorizacionIntegrity,
   computeRisks,
-  exportValorizacionExcel,
   summarizeFromServer,
   ValorizacionBodega,
   ValorizacionFamilia,
 } from '@/lib/valorizacion';
+import { buildValorizacionWorkbook, downloadBlob, valorizacionFileName } from '@/lib/valorizacionExport';
+import { toast } from 'sonner';
 import { descuadreColorClass, formatMoney, formatQty, formatSignedMoney } from '@/lib/format';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { ArrowDownUp, CheckCircle2, Download, AlertTriangle, Search } from 'lucide-react';
+import { ArrowDownUp, CheckCircle2, Download, AlertTriangle, Loader2, Search } from 'lucide-react';
 
 type BodegaFilter = 'all' | ValorizacionBodega;
 type FamiliaFilter = 'all' | ValorizacionFamilia;
@@ -39,6 +40,27 @@ const ValorizacionPanel: React.FC = () => {
   const [estado, setEstado] = useState('all');
   const [signo, setSigno] = useState<SignFilter>('all');
   const [sortAsc, setSortAsc] = useState(false);
+  const [exporting, setExporting] = useState(false);
+
+  const handleExport = async () => {
+    if (!inventoryId || exporting) return;
+    setExporting(true);
+    try {
+      const { blob, gap } = await buildValorizacionWorkbook(inventoryId, rows, resumenRows);
+      const fileName = valorizacionFileName(inventory?.nombre ?? 'Inventario');
+      downloadBlob(blob, fileName);
+      const action = { label: 'Descargar de nuevo', onClick: () => downloadBlob(blob, fileName) };
+      if (gap > 1) {
+        toast.warning('Archivo generado, pero sus totales difieren del Dashboard. Actualiza la página y vuelve a exportar.', { action, duration: 15000 });
+      } else {
+        toast.success('Archivo de valorización generado', { action, duration: 15000 });
+      }
+    } catch (e) {
+      toast.error(`No se pudo generar el archivo: ${(e as Error).message}`);
+    } finally {
+      setExporting(false);
+    }
+  };
 
   const scopedRows = useMemo(
     () =>
@@ -106,11 +128,11 @@ const ValorizacionPanel: React.FC = () => {
         <Button
           variant="outline"
           size="sm"
-          onClick={() => exportValorizacionExcel(rows, resumenRows, inventory?.nombre ?? 'Inventario')}
-          disabled={rows.length === 0 || !integrity.isOk}
+          onClick={handleExport}
+          disabled={rows.length === 0 || !integrity.isOk || exporting}
         >
-          <Download className="w-4 h-4 mr-2" />
-          Exportar Excel
+          {exporting ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Download className="w-4 h-4 mr-2" />}
+          {exporting ? 'Generando…' : 'Exportar Excel'}
         </Button>
       </div>
 
