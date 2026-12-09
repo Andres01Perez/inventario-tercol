@@ -31,12 +31,13 @@ export type Database = {
           motivo: string
           observacion: string | null
           referencia: string
-          snapshot_anterior: Json
-          snapshot_posterior: Json
+          snapshot_anterior: NonNullable<Json>
+          snapshot_posterior: NonNullable<Json>
           soporte: string
-          ubicaciones: Json
+          ubicaciones: NonNullable<Json>
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           bodega: string
           cantidad_anterior: number
@@ -53,10 +54,10 @@ export type Database = {
           motivo: string
           observacion?: string | null
           referencia: string
-          snapshot_anterior: Json
-          snapshot_posterior: Json
+          snapshot_anterior: NonNullable<Json>
+          snapshot_posterior: NonNullable<Json>
           soporte: string
-          ubicaciones: Json
+          ubicaciones: NonNullable<Json>
           updated_at?: string
         }
         Update: {
@@ -75,10 +76,10 @@ export type Database = {
           motivo?: string
           observacion?: string | null
           referencia?: string
-          snapshot_anterior?: Json
-          snapshot_posterior?: Json
+          snapshot_anterior?: NonNullable<Json>
+          snapshot_posterior?: NonNullable<Json>
           soporte?: string
-          ubicaciones?: Json
+          ubicaciones?: NonNullable<Json>
           updated_at?: string
         }
         Relationships: [
@@ -113,6 +114,7 @@ export type Database = {
           total_filas: number
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           aplicadas?: number
           creado_por: string
@@ -162,6 +164,7 @@ export type Database = {
           round_number: number | null
           user_id: string | null
         }
+        ComputedFields: never
         Insert: {
           action_type: string
           created_at?: string | null
@@ -199,6 +202,7 @@ export type Database = {
           referencia: string
           updated_by: string
         }
+        ComputedFields: never
         Insert: {
           batch_id: string
           costo_t_anterior?: number | null
@@ -255,6 +259,7 @@ export type Database = {
           status: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           created_by?: string | null
@@ -288,6 +293,7 @@ export type Database = {
           supervisor_id: string | null
           updated_at: string | null
         }
+        ComputedFields: never
         Insert: {
           audit_round?: number
           created_at?: string | null
@@ -373,6 +379,7 @@ export type Database = {
           status_slug: string | null
           updated_at: string | null
         }
+        ComputedFields: never
         Insert: {
           assigned_admin_id?: string | null
           audit_round?: number | null
@@ -386,7 +393,7 @@ export type Database = {
           cant_prov_pp?: number | null
           cant_prov_r?: number | null
           cant_t_mp?: number | null
-          cant_total_erp?: number | null
+          cant_total_erp?: never
           cant_total_pp?: number | null
           cant_za?: number | null
           control?: string | null
@@ -419,7 +426,7 @@ export type Database = {
           cant_prov_pp?: number | null
           cant_prov_r?: number | null
           cant_t_mp?: number | null
-          cant_total_erp?: number | null
+          cant_total_erp?: never
           cant_total_pp?: number | null
           cant_za?: number | null
           control?: string | null
@@ -481,6 +488,7 @@ export type Database = {
           validated_at_round: number | null
           validated_quantity: number | null
         }
+        ComputedFields: never
         Insert: {
           activo?: boolean
           assigned_admin_id?: string | null
@@ -560,6 +568,7 @@ export type Database = {
           full_name: string | null
           id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string | null
           email?: string | null
@@ -585,6 +594,7 @@ export type Database = {
           supervisor_id: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           audit_round?: number
           created_at?: string
@@ -638,6 +648,7 @@ export type Database = {
           supervisor_id: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -695,6 +706,7 @@ export type Database = {
           validated_at_round: number | null
           validated_quantity: number | null
         }
+        ComputedFields: never
         Insert: {
           activo?: boolean
           assigned_supervisor_id?: string | null
@@ -769,7 +781,7 @@ export type Database = {
         Row: {
           audit_round: number
           cant_erp: number
-          count_history: Json
+          count_history: NonNullable<Json>
           created_at: string
           descripcion: string | null
           id: string
@@ -778,10 +790,11 @@ export type Database = {
           status_slug: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           audit_round?: number
           cant_erp?: number
-          count_history?: Json
+          count_history?: NonNullable<Json>
           created_at?: string
           descripcion?: string | null
           id?: string
@@ -793,7 +806,7 @@ export type Database = {
         Update: {
           audit_round?: number
           cant_erp?: number
-          count_history?: Json
+          count_history?: NonNullable<Json>
           created_at?: string
           descripcion?: string | null
           id?: string
@@ -825,6 +838,7 @@ export type Database = {
           validated_by: string | null
           validated_quantity: number
         }
+        ComputedFields: never
         Insert: {
           audit_round: number
           created_at?: string
@@ -872,6 +886,7 @@ export type Database = {
           label: string
           slug: string
         }
+        ComputedFields: never
         Insert: {
           is_final?: boolean | null
           label: string
@@ -891,6 +906,7 @@ export type Database = {
           role: Database["public"]["Enums"]["app_role"]
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string | null
           id?: string
@@ -918,6 +934,7 @@ export type Database = {
           validated_by: string | null
           validated_quantity: number
         }
+        ComputedFields: never
         Insert: {
           audit_round: number
           created_at?: string
@@ -1000,6 +1017,7 @@ export type Database = {
           validated_at_round: number | null
           validated_quantity: number | null
         }
+        ComputedFields: never
         Relationships: [
           {
             foreignKeyName: "count_tasks_assigned_admin_id_fkey"
@@ -1058,10 +1076,10 @@ export type Database = {
           motivo: string
           observacion: string | null
           referencia: string
-          snapshot_anterior: Json
-          snapshot_posterior: Json
+          snapshot_anterior: NonNullable<Json>
+          snapshot_posterior: NonNullable<Json>
           soporte: string
-          ubicaciones: Json
+          ubicaciones: NonNullable<Json>
           updated_at: string
         }[]
         SetofOptions: {
@@ -1107,7 +1125,10 @@ export type Database = {
         }
         Returns: number
       }
-      get_active_inventory: { Args: never; Returns: string }
+      get_active_inventory: {
+        Args: Record<PropertyKey, never>
+        Returns: string
+      }
       get_bodega_admin: { Args: { _bodega: string }; Returns: string }
       get_filter_options:
         | { Args: { _material_type?: string }; Returns: Json }
@@ -1195,7 +1216,7 @@ export type Database = {
         Args: { _lote_id: string; _motivo: string }
         Returns: Json
       }
-      show_limit: { Args: never; Returns: number }
+      show_limit: { Args: Record<PropertyKey, never>; Returns: number }
       show_trgm: { Args: { "": string }; Returns: string[] }
       update_master_costs: {
         Args: {
