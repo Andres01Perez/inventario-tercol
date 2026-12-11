@@ -187,6 +187,51 @@ export type Database = {
         }
         Relationships: []
       }
+      conteos_proveedor: {
+        Row: {
+          cantidad: number
+          creado_por: string
+          created_at: string
+          id: string
+          inventory_id: string
+          proveedor: string
+          referencia: string
+          soporte: string | null
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          cantidad: number
+          creado_por: string
+          created_at?: string
+          id?: string
+          inventory_id: string
+          proveedor: string
+          referencia: string
+          soporte?: string | null
+          updated_at?: string
+        }
+        Update: {
+          cantidad?: number
+          creado_por?: string
+          created_at?: string
+          id?: string
+          inventory_id?: string
+          proveedor?: string
+          referencia?: string
+          soporte?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "conteos_proveedor_inventory_id_fkey"
+            columns: ["inventory_id"]
+            isOneToOne: false
+            referencedRelation: "inventories"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       cost_update_history: {
         Row: {
           batch_id: string
@@ -1204,6 +1249,49 @@ export type Database = {
       }
     }
     Functions: {
+      a_montar_control: {
+        Args: { _ambito: string; _inventory_id: string }
+        Returns: {
+          bloqueantes: number
+          cerrados_forzados: number
+          filas_maestra: number
+          filas_mp: number
+          filas_pp: number
+          filas_proveedores: number
+          total_almacen: number
+          total_planta: number
+          total_unidades: number
+        }[]
+      }
+      a_montar_mp_pp: {
+        Args: { _inventory_id: string }
+        Returns: {
+          cant_almacen: number
+          cant_planta: number
+          familia: string
+          forzado: boolean
+          referencia: string
+        }[]
+      }
+      a_montar_pendientes: {
+        Args: { _ambito: string; _inventory_id: string }
+        Returns: {
+          bodega: string
+          estado: string
+          familia: string
+          referencia: string
+          ronda: number
+          ubicaciones_sin_conteo: number
+        }[]
+      }
+      a_montar_pt: {
+        Args: { _inventory_id: string }
+        Returns: {
+          cantidad: number
+          forzado: boolean
+          referencia: string
+        }[]
+      }
       admin_can_access_reference:
         | { Args: { _reference: string; _user_id: string }; Returns: boolean }
         | {
@@ -1371,6 +1459,10 @@ export type Database = {
         }
         Returns: boolean
       }
+      importar_conteos_proveedor: {
+        Args: { _filas: Json; _inventory_id: string }
+        Returns: number
+      }
       is_any_admin: { Args: { _user_id: string }; Returns: boolean }
       is_location_validated: {
         Args: { _location_id: string }
@@ -1424,6 +1516,10 @@ export type Database = {
       registrar_conteo_en_existente: {
         Args: { _cantidad: number; _location_id: string; _round?: number }
         Returns: Json
+      }
+      registrar_exportacion_a_montar: {
+        Args: { _ambito: string; _archivo: string; _inventory_id: string }
+        Returns: string
       }
       reopen_reference: {
         Args: {

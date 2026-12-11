@@ -24,6 +24,7 @@ import {
   RefreshCw,
 } from 'lucide-react';
 import { useExportToExcel } from '@/hooks/useExportToExcel';
+import ExportarAMontarButton from './ExportarAMontarButton';
 import { formatQty, formatSignedQty, descuadreColorClass } from '@/lib/format';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
@@ -140,7 +141,7 @@ const AuditoriaPtTable: React.FC = () => {
   const { isExporting, exportAuditoriaPT } = useExportToExcel();
   const [searchParams] = useSearchParams();
   const initialStatus = searchParams.get('status') || 'all';
-  const initialRef = searchParams.get('ref') || '';
+  const initialRef = searchParams.get('search') || searchParams.get('ref') || '';
 
   const [searchQuery, setSearchQuery] = useState(initialRef);
   const [debouncedSearch, setDebouncedSearch] = useState(initialRef);
@@ -149,6 +150,16 @@ const AuditoriaPtTable: React.FC = () => {
   const [descuadreFilter, setDescuadreFilter] = useState('all');
   const [multiFloorOnly, setMultiFloorOnly] = useState(false);
   const [expandedRefs, setExpandedRefs] = useState<Set<string>>(new Set());
+  // El botón "Ir" de A Montar llega con ?search=<REF> aunque la pantalla ya esté abierta.
+  React.useEffect(() => {
+    if (!initialRef) return;
+    setSearchQuery(initialRef);
+    setDebouncedSearch(initialRef);
+    setStatusFilter('all');
+    setPisoFilter('all');
+    setDescuadreFilter('all');
+    setMultiFloorOnly(false);
+  }, [initialRef]);
 
   const [historyDialogOpen, setHistoryDialogOpen] = useState(false);
   const [selectedHistory, setSelectedHistory] = useState<{ referencia: string; history: any[] } | null>(null);
@@ -801,6 +812,7 @@ const AuditoriaPtTable: React.FC = () => {
             <Download className="w-4 h-4 mr-2" />
             {isExporting ? 'Exportando...' : 'Exportar'}
           </Button>
+          <ExportarAMontarButton ambito="pt" />
           {isFetching && !isFetchingNextPage && (
             <div className="flex items-center gap-2 text-sm text-muted-foreground">
               <Loader2 className="w-4 h-4 animate-spin" />Actualizando...

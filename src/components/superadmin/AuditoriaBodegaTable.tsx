@@ -26,6 +26,7 @@ import {
   RefreshCw,
 } from 'lucide-react';
 import { useExportToExcel } from '@/hooks/useExportToExcel';
+import ExportarAMontarButton from './ExportarAMontarButton';
 import { formatQty, formatSignedQty, formatMoney, formatSignedMoney, descuadreColorClass } from '@/lib/format';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
@@ -159,7 +160,7 @@ const AuditoriaBodegaTable: React.FC<Props> = ({ bodega, materialType }) => {
   const { data: creadasEnConteo = [] } = useReferenciasCreadas(inventoryId, 'mppp');
   const refsCreadas = React.useMemo(() => new Set(creadasEnConteo.map(r => r.referencia)), [creadasEnConteo]);
   const [searchParams] = useSearchParams();
-  const initialQ = searchParams.get('q') ?? '';
+  const initialQ = searchParams.get('search') ?? searchParams.get('q') ?? '';
 
   const [searchQuery, setSearchQuery] = useState(initialQ);
   const [debouncedSearch, setDebouncedSearch] = useState(initialQ);
@@ -194,6 +195,16 @@ const AuditoriaBodegaTable: React.FC<Props> = ({ bodega, materialType }) => {
     return new Promise(resolve => setAdjustmentWarning({ lote: adjustment.lote_id, resolve }));
   };
 
+
+  // El botón "Ir" de A Montar llega con ?search=<REF> aunque la pantalla ya esté abierta.
+  React.useEffect(() => {
+    if (!initialQ) return;
+    setSearchQuery(initialQ);
+    setDebouncedSearch(initialQ);
+    setStatusFilter('all');
+    setLocationFilter('all');
+    setSharedLocationsOnly(false);
+  }, [initialQ]);
 
   React.useEffect(() => {
     const timer = setTimeout(() => setDebouncedSearch(searchQuery), 300);
@@ -962,6 +973,7 @@ const AuditoriaBodegaTable: React.FC<Props> = ({ bodega, materialType }) => {
             <Download className="w-4 h-4 mr-2" />
             {isExporting ? 'Exportando...' : 'Exportar'}
           </Button>
+          <ExportarAMontarButton ambito="mp_pp" />
           {isFetching && !isFetchingNextPage && (
             <div className="flex items-center gap-2 text-sm text-muted-foreground">
               <Loader2 className="w-4 h-4 animate-spin" />Actualizando...

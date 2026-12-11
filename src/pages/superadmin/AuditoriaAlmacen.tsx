@@ -12,7 +12,7 @@ const AuditoriaAlmacen: React.FC = () => {
     <AppLayout title="Auditoría Almacén" subtitle="Referencias con ubicaciones de almacén" showBackButton backPath="/dashboard">
       <div className="space-y-4">
         <ReadOnlyBanner />
-        <Tabs defaultValue={defaultTab}>
+        <Tabs key={defaultTab} defaultValue={defaultTab}>
         <TabsList>
           <TabsTrigger value="MP">Materia Prima</TabsTrigger>
           <TabsTrigger value="PP">Producto en Proceso</TabsTrigger>
