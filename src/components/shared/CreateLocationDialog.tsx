@@ -23,6 +23,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
+import UbicacionExistenteAviso, { UbicacionExistente } from '@/components/shared/UbicacionExistenteAviso';
 
 export interface NewLocationPayload {
   master_reference: string;
@@ -53,6 +54,8 @@ interface CreateLocationDialogProps {
   masterReference: string;
   defaultBodega?: 'almacen' | 'planta' | null;
   onSuccess?: () => void;
+  /** Lleva a la referencia en la lista de ubicaciones. */
+  onGoToReference?: (referencia: string) => void;
 }
 
 const CreateLocationDialog: React.FC<CreateLocationDialogProps> = ({
@@ -61,6 +64,7 @@ const CreateLocationDialog: React.FC<CreateLocationDialogProps> = ({
   masterReference,
   defaultBodega = null,
   onSuccess,
+  onGoToReference,
 }) => {
   const { profile, role } = useAuth();
   const { inventoryId, isReadOnly } = useInventory();
@@ -81,6 +85,9 @@ const CreateLocationDialog: React.FC<CreateLocationDialogProps> = ({
   const [activo, setActivo] = useState(true);
   const [terminado, setTerminado] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
+  const [existente, setExistente] = useState<UbicacionExistente | null>(null);
+  // El aviso deja de aplicar en cuanto cambia la bodega o la ubicación.
+  React.useEffect(() => { setExistente(null); }, [bodega, locationName, activo]);
 
   const { data: adminOptions } = useQuery<AdminOption[]>({
     queryKey: ['admin-bodega-options'],
@@ -133,6 +140,7 @@ const CreateLocationDialog: React.FC<CreateLocationDialogProps> = ({
     setSubcategoria('');
     setObservaciones('');
     setSupervisorId(null);
+    setExistente(null);
   };
 
   const handleClose = () => {
@@ -160,6 +168,28 @@ const CreateLocationDialog: React.FC<CreateLocationDialogProps> = ({
     }
 
     setIsSaving(true);
+
+    // Una referencia solo puede estar una vez por bodega física
+    if (activo && locationName.trim()) {
+      const bodegaForm = isSuperadmin ? bodega : isAdminMP ? 'almacen' : 'planta';
+      const { data: found, error: foundError } = await supabase.rpc('buscar_ubicacion_existente', {
+        _inventory_id: inventoryId,
+        _referencia: masterReference,
+        _bodega: bodegaForm,
+        _location_name: locationName,
+      });
+      if (foundError) {
+        setIsSaving(false);
+        toast({ title: 'Error', description: foundError.message, variant: 'destructive' });
+        return;
+      }
+      if (found) {
+        setIsSaving(false);
+        setExistente(found as unknown as UbicacionExistente);
+        return;
+      }
+    }
+
     const payload: NewLocationPayload = {
       master_reference: masterReference,
       inventory_id: inventoryId,
@@ -192,7 +222,7 @@ const CreateLocationDialog: React.FC<CreateLocationDialogProps> = ({
     onSuccess?.();
   };
 
-  const canSubmit = !!assignedAdminId && !isReadOnly;
+  const canSubmit = !!assignedAdminId && !isReadOnly && !existente;
 
   return (
     <Dialog open={open} onOpenChange={handleClose}>
@@ -303,6 +333,15 @@ const CreateLocationDialog: React.FC<CreateLocationDialogProps> = ({
               placeholder="Sin asignar"
             />
           </div>
+
+          {existente && (
+            <UbicacionExistenteAviso
+              referencia={masterReference}
+              existente={existente}
+              busy={isSaving}
+              onIr={onGoToReference ? () => { const ref = masterReference; handleClose(); onGoToReference(ref); } : undefined}
+            />
+          )}
 
           <DialogFooter>
             <Button type="button" variant="outline" onClick={handleClose} disabled={isSaving}>

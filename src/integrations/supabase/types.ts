@@ -248,6 +248,145 @@ export type Database = {
           },
         ]
       }
+      depuracion_ubicaciones: {
+        Row: {
+          bodega: string
+          clave: string
+          costo_u: number
+          created_at: string
+          decision: string
+          estado_anterior: string | null
+          ganadora_id: string
+          id: string
+          impacto_unidades: number
+          impacto_valor: number
+          inventory_id: string
+          location_name: string | null
+          lote_id: string
+          orden: number
+          referencia: string
+          snapshot_anterior: NonNullable<Json>
+          snapshot_posterior: NonNullable<Json>
+          total_antes: number
+          total_despues: number
+          ubicaciones: string[]
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          bodega: string
+          clave: string
+          costo_u?: number
+          created_at?: string
+          decision: string
+          estado_anterior?: string | null
+          ganadora_id: string
+          id?: string
+          impacto_unidades?: number
+          impacto_valor?: number
+          inventory_id: string
+          location_name?: string | null
+          lote_id: string
+          orden: number
+          referencia: string
+          snapshot_anterior: NonNullable<Json>
+          snapshot_posterior?: NonNullable<Json>
+          total_antes?: number
+          total_despues?: number
+          ubicaciones: string[]
+          updated_at?: string
+        }
+        Update: {
+          bodega?: string
+          clave?: string
+          costo_u?: number
+          created_at?: string
+          decision?: string
+          estado_anterior?: string | null
+          ganadora_id?: string
+          id?: string
+          impacto_unidades?: number
+          impacto_valor?: number
+          inventory_id?: string
+          location_name?: string | null
+          lote_id?: string
+          orden?: number
+          referencia?: string
+          snapshot_anterior?: NonNullable<Json>
+          snapshot_posterior?: NonNullable<Json>
+          total_antes?: number
+          total_despues?: number
+          ubicaciones?: string[]
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "depuracion_ubicaciones_inventory_id_fkey"
+            columns: ["inventory_id"]
+            isOneToOne: false
+            referencedRelation: "inventories"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "depuracion_ubicaciones_lote_id_fkey"
+            columns: ["lote_id"]
+            isOneToOne: false
+            referencedRelation: "depuracion_ubicaciones_lotes"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      depuracion_ubicaciones_lotes: {
+        Row: {
+          creado_por: string
+          created_at: string
+          estado: string
+          id: string
+          inventory_id: string
+          motivo_reversion: string | null
+          revertido_at: string | null
+          revertido_por: string | null
+          total_grupos: number
+          ubicaciones_desactivadas: number
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          creado_por: string
+          created_at?: string
+          estado?: string
+          id?: string
+          inventory_id: string
+          motivo_reversion?: string | null
+          revertido_at?: string | null
+          revertido_por?: string | null
+          total_grupos?: number
+          ubicaciones_desactivadas?: number
+          updated_at?: string
+        }
+        Update: {
+          creado_por?: string
+          created_at?: string
+          estado?: string
+          id?: string
+          inventory_id?: string
+          motivo_reversion?: string | null
+          revertido_at?: string | null
+          revertido_por?: string | null
+          total_grupos?: number
+          ubicaciones_desactivadas?: number
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "depuracion_ubicaciones_lotes_inventory_id_fkey"
+            columns: ["inventory_id"]
+            isOneToOne: false
+            referencedRelation: "inventories"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       inventories: {
         Row: {
           created_at: string
@@ -1102,6 +1241,24 @@ export type Database = {
         }
         Returns: Json
       }
+      buscar_ubicacion_existente: {
+        Args: {
+          _bodega: string
+          _inventory_id: string
+          _location_name: string
+          _referencia: string
+          _round?: number
+        }
+        Returns: Json
+      }
+      depuracion_snapshot: {
+        Args: { _bod: string; _ids: string[]; _inv: string; _ref: string }
+        Returns: Json
+      }
+      depurar_ubicaciones_duplicadas: {
+        Args: { _decisiones: Json; _inventory_id: string }
+        Returns: Json
+      }
       erp_bodega: {
         Args: {
           _bodega: string
@@ -1193,6 +1350,10 @@ export type Database = {
         Args: { _inventory_id: string; _referencia: string; _user_id: string }
         Returns: Json
       }
+      registrar_conteo_en_existente: {
+        Args: { _cantidad: number; _location_id: string; _round?: number }
+        Returns: Json
+      }
       reopen_reference: {
         Args: {
           _bodega: string
@@ -1201,6 +1362,10 @@ export type Database = {
           _reference: string
           _user_id: string
         }
+        Returns: Json
+      }
+      reporte_ubicaciones_duplicadas: {
+        Args: { _inventory_id: string }
         Returns: Json
       }
       revalidate_reference: {
@@ -1216,8 +1381,41 @@ export type Database = {
         Args: { _lote_id: string; _motivo: string }
         Returns: Json
       }
+      revertir_depuracion_ubicaciones: {
+        Args: { _lote_id: string; _motivo: string }
+        Returns: Json
+      }
       show_limit: { Args: Record<PropertyKey, never>; Returns: number }
       show_trgm: { Args: { "": string }; Returns: string[] }
+      ubicaciones_duplicadas_base: {
+        Args: { _inventory_id: string }
+        Returns: {
+          ajuste_vigente: boolean
+          bodega: string
+          c1: number
+          c2: number
+          c3: number
+          c4: number
+          c5: number
+          cantidad_vigente: number
+          clave: string
+          costo_u: number
+          created_at: string
+          es_ganadora: boolean
+          estado: string
+          familia: Database["public"]["Enums"]["material_type"]
+          lider: string
+          location_id: string
+          location_name: string
+          n_conteos: number
+          punto_referencia: string
+          referencia: string
+          ronda: number
+          total_conteos: number
+          validado: number
+          validado_ronda: number
+        }[]
+      }
       update_master_costs: {
         Args: {
           _file_name?: string

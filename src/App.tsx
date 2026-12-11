@@ -21,6 +21,7 @@ import AuditoriaAlmacen from "./pages/superadmin/AuditoriaAlmacen";
 import AuditoriaPlanta from "./pages/superadmin/AuditoriaPlanta";
 import DashboardAuditoria from "./pages/superadmin/DashboardAuditoria";
 import AuditoriaPT from "./pages/superadmin/AuditoriaPT";
+import UbicacionesDuplicadas from "./pages/superadmin/UbicacionesDuplicadas";
 import ExportarConteos from "./pages/superadmin/ExportarConteos";
 import ImpresionMasiva from "./pages/superadmin/ImpresionMasiva";
 import GestionUbicacion from "./pages/admin/GestionUbicacion";
@@ -158,6 +159,14 @@ const App: React.FC = () => (
               element={
                 <ProtectedRoute allowedRoles={['superadmin', 'visualizador']}>
                   <AuditoriaPT />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/superadmin/auditoria/duplicadas"
+              element={
+                <ProtectedRoute allowedRoles={['superadmin']}>
+                  <UbicacionesDuplicadas />
                 </ProtectedRoute>
               }
             />

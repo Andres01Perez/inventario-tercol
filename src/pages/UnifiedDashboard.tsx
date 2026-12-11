@@ -359,6 +359,15 @@ const UnifiedDashboard: React.FC = () => {
       bgColor: 'bg-teal-500/10',
       hoverBg: 'group-hover:bg-teal-500',
     },
+    ubicacionesDuplicadas: {
+      label: 'Ubicaciones duplicadas',
+      icon: FileSearch,
+      description: 'Referencias repetidas en una misma bodega física y su depuración',
+      onClick: () => navigate('/superadmin/auditoria/duplicadas'),
+      iconColor: 'text-amber-500',
+      bgColor: 'bg-amber-500/10',
+      hoverBg: 'group-hover:bg-amber-500',
+    },
     exportarConteos: { 
       label: 'Exportar Conteos', 
       icon: Download, 
@@ -448,6 +457,7 @@ const UnifiedDashboard: React.FC = () => {
           baseActions.auditoriaAlmacen,
           baseActions.auditoriaPlanta,
           baseActions.auditoriaPT,
+          baseActions.ubicacionesDuplicadas,
           baseActions.exportarConteos,
         ]
       });

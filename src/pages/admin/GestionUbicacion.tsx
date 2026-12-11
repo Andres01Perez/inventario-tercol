@@ -711,6 +711,7 @@ const GestionUbicacion: React.FC = () => {
         open={!!createDialogRef}
         onOpenChange={(open) => { if (!open) setCreateDialogRef(null); }}
         masterReference={createDialogRef || ''}
+        onGoToReference={(ref) => { setSearchTerm(ref); setCurrentPage(1); }}
         onSuccess={() => {
           refetch();
           queryClient.invalidateQueries({ queryKey: ['locations-responsables'] });

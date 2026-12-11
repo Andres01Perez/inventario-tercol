@@ -8,6 +8,8 @@ import {
   generateLocationsTemplate,
   ParsedLocation 
 } from '@/lib/locationsParser';
+import * as XLSX from 'xlsx';
+import { bodegaEfectiva, claveUbicacion, separarDuplicadas } from '@/lib/ubicacionesDuplicadas';
 import {
   Upload,
   Download,
@@ -33,6 +35,14 @@ interface LocationWithStatus extends ParsedLocation {
   status: 'valid';
 }
 
+interface OmittedLocation {
+  loc: ParsedLocation;
+  bodega: 'almacen' | 'planta';
+  motivo: 'base' | 'archivo';
+}
+
+type MasterInfo = Map<string, { material_type: string; control: string | null }>;
+
 interface LocationsImportProps {
   onSuccess: () => void;
   onClose: () => void;
@@ -47,6 +57,7 @@ const LocationsImport: React.FC<LocationsImportProps> = ({ onSuccess, onClose })
   const [errors, setErrors] = useState<string[]>([]);
   const [warnings, setWarnings] = useState<string[]>([]);
   const [invalidReferences, setInvalidReferences] = useState<string[]>([]);
+  const [omitted, setOmitted] = useState<OmittedLocation[]>([]);
   const [progress, setProgress] = useState(0);
   const [importStats, setImportStats] = useState({ created: 0, updated: 0, skipped: 0 });
   const { toast } = useToast();
@@ -77,12 +88,13 @@ const LocationsImport: React.FC<LocationsImportProps> = ({ onSuccess, onClose })
     return { almacen: adminMp, planta: adminPp };
   };
 
-  const validateReferences = async (locations: ParsedLocation[]): Promise<string[]> => {
+  const validateReferences = async (locations: ParsedLocation[]): Promise<{ notFound: string[]; master: MasterInfo }> => {
     const uniqueRefs = [...new Set(locations.map(l => l.master_reference))];
     
     // Dividir en lotes para evitar problemas con .in() en consultas grandes
     const batchSize = 100;
     const allExistingRefs: string[] = [];
+    const master: MasterInfo = new Map();
     
     console.log(`[LOCATIONS-IMPORT] Validando ${uniqueRefs.length} referencias únicas en lotes de ${batchSize}`);
     
@@ -93,7 +105,7 @@ const LocationsImport: React.FC<LocationsImportProps> = ({ onSuccess, onClose })
         
         const { data: existingRefs, error } = await supabase
           .from('inventory_master')
-          .select('referencia')
+          .select('referencia, material_type, control')
           .eq('inventory_id', inventoryId!)
           .in('referencia', batch);
         
@@ -104,17 +116,59 @@ const LocationsImport: React.FC<LocationsImportProps> = ({ onSuccess, onClose })
         
         if (existingRefs) {
           allExistingRefs.push(...existingRefs.map(r => r.referencia));
+          existingRefs.forEach(r => master.set(r.referencia, { material_type: r.material_type, control: r.control }));
         }
       }
       
       const existingSet = new Set(allExistingRefs);
       const notFound = uniqueRefs.filter(ref => !existingSet.has(ref));
       console.log(`[LOCATIONS-IMPORT] Validación completada. ${notFound.length} referencias no encontradas.`);
-      return notFound;
+      return { notFound, master };
     } catch (error) {
       console.error('[LOCATIONS-IMPORT] Error en validateReferences:', error);
       throw error;
     }
+  };
+
+  // Claves (referencia + bodega + bodega física) de las ubicaciones activas que ya existen
+  const fetchExistingKeys = async (refs: string[], admins: { almacen?: string; planta?: string }): Promise<Set<string>> => {
+    const keys = new Set<string>();
+    const batchSize = 100;
+    for (let i = 0; i < refs.length; i += batchSize) {
+      const batch = refs.slice(i, i + batchSize);
+      for (let from = 0; ; from += 1000) {
+        const { data, error } = await supabase
+          .from('locations')
+          .select('id, master_reference, location_name, assigned_admin_id')
+          .eq('inventory_id', inventoryId!)
+          .eq('activo', true)
+          .in('master_reference', batch)
+          .order('id')
+          .range(from, from + 999);
+        if (error) throw new Error(`Error al consultar ubicaciones existentes: ${error.message}`);
+        for (const row of data ?? []) {
+          const bodega = row.assigned_admin_id === admins.almacen ? 'almacen' : row.assigned_admin_id === admins.planta ? 'planta' : null;
+          const key = bodega ? claveUbicacion(row.master_reference, bodega, row.location_name) : null;
+          if (key) keys.add(key);
+        }
+        if ((data?.length ?? 0) < 1000) break;
+      }
+    }
+    return keys;
+  };
+
+  const downloadOmitted = () => {
+    const rows = omitted.map(o => ({
+      Fila: o.loc.rowNumber,
+      Referencia: o.loc.master_reference,
+      Bodega: o.bodega === 'almacen' ? 'Almacén' : 'Planta',
+      Ubicación: o.loc.location_name ?? '',
+      'Punto Referencia': o.loc.punto_referencia ?? '',
+      Motivo: o.motivo === 'base' ? 'Ya existe en el inventario' : 'Repetida dentro del archivo',
+    }));
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(rows), 'Omitidas');
+    XLSX.writeFile(wb, 'Ubicaciones_omitidas_por_duplicadas.xlsx');
   };
 
   const handleFileSelect = useCallback(async (file: File) => {
@@ -131,6 +185,7 @@ const LocationsImport: React.FC<LocationsImportProps> = ({ onSuccess, onClose })
     setErrors([]);
     setWarnings([]);
     setInvalidReferences([]);
+    setOmitted([]);
 
     try {
       const result = await parseLocationsExcel(file);
@@ -145,8 +200,11 @@ const LocationsImport: React.FC<LocationsImportProps> = ({ onSuccess, onClose })
 
       // Validar referencias contra inventory_master
       setState('validating');
+      let masterInfo: MasterInfo = new Map();
       try {
-        const notFound = await validateReferences(result.data);
+        const validation = await validateReferences(result.data);
+        const notFound = validation.notFound;
+        masterInfo = validation.master;
         
         if (notFound.length > 0) {
           setInvalidReferences(notFound);
@@ -161,8 +219,9 @@ const LocationsImport: React.FC<LocationsImportProps> = ({ onSuccess, onClose })
       }
 
       // Resolver admin de cada bodega (Almacén -> admin_mp, Planta -> admin_pp)
+      let admins: { almacen?: string; planta?: string } = {};
       try {
-        const admins = await resolveBodegaAdmins(result.data);
+        admins = await resolveBodegaAdmins(result.data);
         setBodegaAdmins(admins);
       } catch (adminError) {
         console.error('[LOCATIONS-IMPORT] Error resolviendo admins:', adminError);
@@ -171,7 +230,28 @@ const LocationsImport: React.FC<LocationsImportProps> = ({ onSuccess, onClose })
         return;
       }
 
-      const dataWithStatus: LocationWithStatus[] = result.data.map(loc => ({
+      // Una referencia solo puede estar una vez por bodega física: se omiten las filas
+      // que ya existen en el inventario y las repetidas dentro del archivo.
+      let nuevas: ParsedLocation[] = result.data;
+      try {
+        const existing = await fetchExistingKeys([...new Set(result.data.map(l => l.master_reference))], admins);
+        const filas = result.data.map(loc => ({
+          loc,
+          referencia: loc.master_reference,
+          bodega: bodegaEfectiva(loc.bodega, masterInfo.get(loc.master_reference)),
+          location_name: loc.location_name,
+          activo: loc.activo,
+        }));
+        const separadas = separarDuplicadas(filas, existing);
+        nuevas = separadas.nuevas.map(f => f.loc);
+        setOmitted(separadas.omitidas.map(o => ({ loc: o.fila.loc, bodega: o.fila.bodega, motivo: o.motivo })));
+      } catch (dupError) {
+        setErrors([dupError instanceof Error ? dupError.message : 'Error al revisar ubicaciones duplicadas']);
+        setState('error');
+        return;
+      }
+
+      const dataWithStatus: LocationWithStatus[] = nuevas.map(loc => ({
         ...loc,
         status: 'valid' as const,
       }));
@@ -208,7 +288,9 @@ const LocationsImport: React.FC<LocationsImportProps> = ({ onSuccess, onClose })
     const total = toCreate.length;
     
     if (total === 0) {
-      setErrors(['No hay ubicaciones para importar']);
+      setErrors([omitted.length > 0
+        ? `No hay ubicaciones nuevas: las ${omitted.length} filas del archivo ya existen o están repetidas`
+        : 'No hay ubicaciones para importar']);
       setState('error');
       return;
     }
@@ -244,18 +326,21 @@ const LocationsImport: React.FC<LocationsImportProps> = ({ onSuccess, onClose })
         setProgress(Math.round((processed / total) * 100));
       }
 
-      setImportStats({ created, updated: 0, skipped: 0 });
+      setImportStats({ created, updated: 0, skipped: omitted.length });
       setState('success');
       
       toast({
         title: 'Importación exitosa',
-        description: `${created} ubicaciones importadas`,
+        description: omitted.length > 0
+          ? `${created} ubicaciones importadas · ${omitted.length} omitidas por duplicadas`
+          : `${created} ubicaciones importadas`,
       });
 
       onSuccess();
     } catch (error) {
       console.error('Error importing:', error);
-      setErrors(['Error durante la importación']);
+      const detail = (error as { message?: string })?.message;
+      setErrors([detail ? `Error durante la importación: ${detail}` : 'Error durante la importación']);
       setState('error');
     }
   };
@@ -266,6 +351,7 @@ const LocationsImport: React.FC<LocationsImportProps> = ({ onSuccess, onClose })
     setErrors([]);
     setWarnings([]);
     setInvalidReferences([]);
+    setOmitted([]);
     setProgress(0);
   };
 
@@ -408,7 +494,35 @@ const LocationsImport: React.FC<LocationsImportProps> = ({ onSuccess, onClose })
             <Badge variant="outline" className="bg-green-500/10 text-green-500 border-green-500/30">
               {validCount} ubicaciones a importar
             </Badge>
+            {omitted.length > 0 && (
+              <Badge variant="outline" className="bg-yellow-500/10 text-yellow-600 border-yellow-500/30">
+                {omitted.length} omitidas por duplicadas
+              </Badge>
+            )}
           </div>
+
+          {omitted.length > 0 && (
+            <div className="bg-yellow-500/10 border border-yellow-500/30 rounded-lg p-3 text-sm space-y-2">
+              <p className="font-medium text-foreground">
+                Estas filas no se importan: la referencia ya está en esa bodega física
+                ({omitted.filter(o => o.motivo === 'base').length} ya existen en el inventario,
+                {' '}{omitted.filter(o => o.motivo === 'archivo').length} repetidas dentro del archivo).
+              </p>
+              <ul className="max-h-28 overflow-y-auto text-muted-foreground space-y-0.5">
+                {omitted.slice(0, 30).map((o, i) => (
+                  <li key={i}>
+                    Fila {o.loc.rowNumber}: {o.loc.master_reference} · {o.bodega === 'almacen' ? 'Almacén' : 'Planta'} · {o.loc.location_name}
+                    {' — '}{o.motivo === 'base' ? 'ya existe' : 'repetida en el archivo'}
+                  </li>
+                ))}
+                {omitted.length > 30 && <li>... y {omitted.length - 30} más</li>}
+              </ul>
+              <Button variant="outline" size="sm" onClick={downloadOmitted}>
+                <Download className="w-4 h-4 mr-2" />
+                Descargar lista de omitidas
+              </Button>
+            </div>
+          )}
 
           {/* Tabla de preview */}
           <div className="border rounded-lg overflow-hidden max-h-64 overflow-y-auto">
@@ -491,7 +605,7 @@ const LocationsImport: React.FC<LocationsImportProps> = ({ onSuccess, onClose })
               )}
               {importStats.skipped > 0 && (
                 <Badge variant="outline">
-                  {importStats.skipped} omitidas
+                  {importStats.skipped} omitidas por duplicadas
                 </Badge>
               )}
             </div>

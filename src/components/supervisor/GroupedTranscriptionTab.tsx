@@ -1006,7 +1006,9 @@ const GroupedTranscriptionTab: React.FC<GroupedTranscriptionTabProps> = ({
 
       <AddLocationDialog 
         open={addLocationOpen} 
-        onOpenChange={setAddLocationOpen} 
+        onOpenChange={setAddLocationOpen}
+        roundNumber={roundNumber}
+        onGoToReference={setLocalSearchTerm}
       />
     </div>
   );

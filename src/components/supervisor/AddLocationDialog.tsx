@@ -37,15 +37,22 @@ import { toast } from 'sonner';
 import { friendlyCountError } from '@/lib/countErrorMessage';
 import { Loader2, Check, ChevronsUpDown } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import UbicacionExistenteAviso, { UbicacionExistente } from '@/components/shared/UbicacionExistenteAviso';
 
 interface AddLocationDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  /** Conteo que se está capturando en la pantalla (1 a 5). */
+  roundNumber?: number;
+  /** Lleva a la referencia en la lista de captura. */
+  onGoToReference?: (referencia: string) => void;
 }
 
 const AddLocationDialog: React.FC<AddLocationDialogProps> = ({
   open,
   onOpenChange,
+  roundNumber,
+  onGoToReference,
 }) => {
   const { user } = useAuth();
   const queryClient = useQueryClient();
@@ -56,6 +63,7 @@ const AddLocationDialog: React.FC<AddLocationDialogProps> = ({
   const [ubicacion, setUbicacion] = useState('');
   const [puntoReferencia, setPuntoReferencia] = useState('');
   const [cantidad, setCantidad] = useState('');
+  const [existente, setExistente] = useState<UbicacionExistente | null>(null);
 
   // Combobox state
   const [comboboxOpen, setComboboxOpen] = useState(false);
@@ -90,12 +98,16 @@ const AddLocationDialog: React.FC<AddLocationDialogProps> = ({
     enabled: open && !!inventoryId,
   });
 
+  // El aviso deja de aplicar en cuanto cambia la referencia, la bodega o la ubicación.
+  React.useEffect(() => { setExistente(null); }, [referencia, bodega, ubicacion]);
+
   const resetForm = () => {
     setBodega('planta');
     setReferencia('');
     setUbicacion('');
     setPuntoReferencia('');
     setCantidad('');
+    setExistente(null);
   };
 
   const addLocationMutation = useMutation({
@@ -105,6 +117,20 @@ const AddLocationDialog: React.FC<AddLocationDialogProps> = ({
       }
       if (isReadOnly) {
         throw new Error('Inventario histórico: solo lectura');
+      }
+
+      // 0. Una referencia solo puede estar una vez por bodega física
+      const { data: found, error: foundError } = await supabase.rpc('buscar_ubicacion_existente', {
+        _inventory_id: inventoryId!,
+        _referencia: referencia,
+        _bodega: bodega,
+        _location_name: ubicacion,
+        _round: roundNumber ?? null,
+      });
+      if (foundError) throw foundError;
+      if (found) {
+        setExistente(found as unknown as UbicacionExistente);
+        return null;
       }
 
       // 1. Get current audit_round from inventory_master
@@ -165,7 +191,8 @@ const AddLocationDialog: React.FC<AddLocationDialogProps> = ({
 
       return { newLocation, currentAuditRound };
     },
-    onSuccess: () => {
+    onSuccess: (result) => {
+      if (!result) return;
       toast.success('Item agregado correctamente');
       queryClient.invalidateQueries({ queryKey: ['supervisor-locations-transcription'] });
       queryClient.invalidateQueries({ queryKey: ['supervisor-counts'] });
@@ -177,12 +204,36 @@ const AddLocationDialog: React.FC<AddLocationDialogProps> = ({
     },
   });
 
+  const registrarEnExistente = useMutation({
+    mutationFn: async () => {
+      const qty = parseFloat(cantidad);
+      if (!existente || isNaN(qty) || qty < 0) throw new Error('Cantidad inválida');
+      const { error } = await supabase.rpc('registrar_conteo_en_existente', {
+        _location_id: existente.location_id,
+        _cantidad: qty,
+        _round: roundNumber ?? null,
+      });
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      toast.success('Conteo registrado en la ubicación existente');
+      queryClient.invalidateQueries({ queryKey: ['supervisor-locations-transcription'] });
+      queryClient.invalidateQueries({ queryKey: ['supervisor-counts'] });
+      queryClient.invalidateQueries({ queryKey: ['grouped-transcription-locations'] });
+      resetForm();
+      onOpenChange(false);
+    },
+    onError: (error: Error) => {
+      toast.error(friendlyCountError(error));
+    },
+  });
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     addLocationMutation.mutate();
   };
 
-  const isSubmitting = addLocationMutation.isPending;
+  const isSubmitting = addLocationMutation.isPending || registrarEnExistente.isPending;
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -298,6 +349,22 @@ const AddLocationDialog: React.FC<AddLocationDialogProps> = ({
             />
           </div>
 
+          {existente && (
+            <UbicacionExistenteAviso
+              referencia={referencia}
+              existente={existente}
+              cantidad={cantidad === '' ? null : parseFloat(cantidad)}
+              busy={isSubmitting}
+              onIr={onGoToReference ? () => {
+                const ref = referencia;
+                resetForm();
+                onOpenChange(false);
+                onGoToReference(ref);
+              } : undefined}
+              onRegistrar={() => registrarEnExistente.mutate()}
+            />
+          )}
+
           <DialogFooter className="gap-2">
             <Button
               type="button"
@@ -307,7 +374,7 @@ const AddLocationDialog: React.FC<AddLocationDialogProps> = ({
             >
               Cancelar
             </Button>
-            <Button type="submit" disabled={isSubmitting || !referencia || !ubicacion || !puntoReferencia}>
+            <Button type="submit" disabled={isSubmitting || !!existente || !referencia || !ubicacion || !puntoReferencia}>
               {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
               Guardar
             </Button>

@@ -455,6 +455,19 @@ const GestionResponsables: React.FC = () => {
         : profile?.id;
       if (!assignedAdminId) throw new Error(`No hay un admin configurado para ${targetRole}`);
 
+      // La referencia pudo recibir una ubicación desde que se cargó la lista: no se crea otra.
+      const { data: found, error: foundError } = await supabase.rpc('buscar_ubicacion_existente', {
+        _inventory_id: inventoryId,
+        _referencia: masterReference,
+        _bodega: materialType === 'MP' ? 'almacen' : 'planta',
+        _location_name: null,
+      });
+      if (foundError) throw foundError;
+      if (found) {
+        queryClient.invalidateQueries({ queryKey: ['locations-responsables'] });
+        throw new Error(`${masterReference} ya tiene una ubicación básica; asigne el líder en esa ubicación.`);
+      }
+
       const { error } = await supabase.from('locations').insert({
         inventory_id: inventoryId,
         master_reference: masterReference,
