@@ -506,11 +506,15 @@ export type Database = {
           costo_u_mp: number | null
           costo_u_pp: number | null
           count_history: Json | null
+          creada_at: string | null
+          creada_por: string | null
           created_at: string | null
+          descripcion: string | null
           inventory_id: string
           material_type: Database["public"]["Enums"]["material_type"]
           mo_costo: number | null
           mp_costo: number | null
+          origen: string | null
           referencia: string
           servicio: number | null
           status_alm: string
@@ -540,11 +544,15 @@ export type Database = {
           costo_u_mp?: number | null
           costo_u_pp?: number | null
           count_history?: Json | null
+          creada_at?: string | null
+          creada_por?: string | null
           created_at?: string | null
+          descripcion?: string | null
           inventory_id?: string
           material_type: Database["public"]["Enums"]["material_type"]
           mo_costo?: number | null
           mp_costo?: number | null
+          origen?: string | null
           referencia: string
           servicio?: number | null
           status_alm?: string
@@ -573,11 +581,15 @@ export type Database = {
           costo_u_mp?: number | null
           costo_u_pp?: number | null
           count_history?: Json | null
+          creada_at?: string | null
+          creada_por?: string | null
           created_at?: string | null
+          descripcion?: string | null
           inventory_id?: string
           material_type?: Database["public"]["Enums"]["material_type"]
           mo_costo?: number | null
           mp_costo?: number | null
+          origen?: string | null
           referencia?: string
           servicio?: number | null
           status_alm?: string
@@ -921,10 +933,13 @@ export type Database = {
           audit_round: number
           cant_erp: number
           count_history: NonNullable<Json>
+          creada_at: string | null
+          creada_por: string | null
           created_at: string
           descripcion: string | null
           id: string
           inventory_id: string
+          origen: string | null
           referencia: string
           status_slug: string
           updated_at: string
@@ -934,10 +949,13 @@ export type Database = {
           audit_round?: number
           cant_erp?: number
           count_history?: NonNullable<Json>
+          creada_at?: string | null
+          creada_por?: string | null
           created_at?: string
           descripcion?: string | null
           id?: string
           inventory_id?: string
+          origen?: string | null
           referencia: string
           status_slug?: string
           updated_at?: string
@@ -946,10 +964,13 @@ export type Database = {
           audit_round?: number
           cant_erp?: number
           count_history?: NonNullable<Json>
+          creada_at?: string | null
+          creada_por?: string | null
           created_at?: string
           descripcion?: string | null
           id?: string
           inventory_id?: string
+          origen?: string | null
           referencia?: string
           status_slug?: string
           updated_at?: string
@@ -1251,6 +1272,36 @@ export type Database = {
         }
         Returns: Json
       }
+      crear_referencia_pt_y_ubicacion: {
+        Args: {
+          _cantidad: number
+          _confirmar_nueva?: boolean
+          _descripcion: string
+          _inventory_id: string
+          _linea: string
+          _piso: string
+          _prodc: string
+          _referencia: string
+          _ubic: string
+          _ue: number
+        }
+        Returns: Json
+      }
+      crear_referencia_y_ubicacion: {
+        Args: {
+          _bodega: string
+          _cantidad: number
+          _confirmar_nueva?: boolean
+          _descripcion: string
+          _familia: string
+          _inventory_id: string
+          _punto: string
+          _referencia: string
+          _round?: number
+          _ubicacion: string
+        }
+        Returns: Json
+      }
       depuracion_snapshot: {
         Args: { _bod: string; _ids: string[]; _inv: string; _ref: string }
         Returns: Json
@@ -1281,6 +1332,22 @@ export type Database = {
           _material_type: Database["public"]["Enums"]["material_type"]
         }
         Returns: number
+      }
+      fusionar_referencia_creada: {
+        Args: {
+          _inventory_id: string
+          _referencia_destino: string
+          _referencia_nueva: string
+        }
+        Returns: Json
+      }
+      fusionar_referencia_pt_creada: {
+        Args: {
+          _inventory_id: string
+          _referencia_destino: string
+          _referencia_nueva: string
+        }
+        Returns: Json
       }
       get_active_inventory: {
         Args: Record<PropertyKey, never>
@@ -1348,6 +1415,10 @@ export type Database = {
       }
       pt_validate_and_close_round: {
         Args: { _inventory_id: string; _referencia: string; _user_id: string }
+        Returns: Json
+      }
+      referencias_parecidas: {
+        Args: { _inventory_id: string; _texto: string; _tipo: string }
         Returns: Json
       }
       registrar_conteo_en_existente: {
