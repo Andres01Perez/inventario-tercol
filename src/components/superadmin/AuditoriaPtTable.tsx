@@ -1,6 +1,8 @@
 import React, { useState, useMemo, useCallback } from 'react';
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSearchParams } from 'react-router-dom';
+import { useReferenciasCreadas } from '@/hooks/useReferenciasCreadas';
+
 import { supabase } from '@/integrations/supabase/client';
 import { useInventory } from '@/contexts/InventoryContext';
 import { useAuth } from '@/contexts/AuthContext';
@@ -133,6 +135,8 @@ const AuditoriaPtTable: React.FC = () => {
 
   const queryClient = useQueryClient();
   const { inventoryId, isReadOnly } = useInventory();
+  const { data: creadasEnConteo = [] } = useReferenciasCreadas(inventoryId, 'pt');
+  const refsCreadas = React.useMemo(() => new Set(creadasEnConteo.map(r => r.referencia)), [creadasEnConteo]);
   const { isExporting, exportAuditoriaPT } = useExportToExcel();
   const [searchParams] = useSearchParams();
   const initialStatus = searchParams.get('status') || 'all';
@@ -613,7 +617,9 @@ const AuditoriaPtTable: React.FC = () => {
       >
         <div className="w-[240px] min-w-[240px] px-3 font-medium flex items-center gap-2">
           {hasLocations && (isExpanded ? <ChevronDown className="w-4 h-4 text-muted-foreground flex-shrink-0" /> : <ChevronRight className="w-4 h-4 text-muted-foreground flex-shrink-0" />)}
-          <span className="break-words whitespace-normal leading-tight">{group.referencia}</span>
+          <span className="break-words whitespace-normal leading-tight">{group.referencia}
+            {refsCreadas.has(group.referencia) && <Badge variant="outline" className="block w-fit mt-1 text-xs border-amber-500/40 text-amber-700 dark:text-amber-400">Nueva</Badge>}
+          </span>
           {group.rows.length > 0 && <Badge variant="secondary" className="text-xs flex-shrink-0">{group.rows.length}</Badge>}
         </div>
         <div className="w-[220px] min-w-[220px] px-2 text-sm text-muted-foreground truncate" title={group.descripcion || ''}>

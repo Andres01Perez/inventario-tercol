@@ -527,6 +527,8 @@ const MasterDataImport: React.FC = () => {
 
       // Inventario destino de esta importación
       let targetInventoryId = inventoryId!;
+      // Referencias creadas en conteo que se conservan: si el archivo las trae, se actualizan en vez de insertarse.
+      const preservedRefs = new Set<string>();
 
       if (importMode === 'new') {
         setProgress(3);
@@ -561,11 +563,13 @@ const MasterDataImport: React.FC = () => {
       } else {
         // Reemplazo dentro del inventario abierto: se borra SOLO la familia importada
         setProgress(3);
+        // Las referencias creadas durante el conteo no vienen del ERP: se conservan con sus ubicaciones.
         const { data: existingRefs, error: refsError } = await supabase
           .from('inventory_master')
           .select('referencia')
           .eq('inventory_id', targetInventoryId)
-          .in('material_type', typesInImport);
+          .in('material_type', typesInImport)
+          .or('origen.is.null,origen.neq.creada_en_conteo');
 
         if (refsError) {
           throw new Error(`Error al consultar referencias existentes: ${refsError.message}`);
@@ -592,11 +596,22 @@ const MasterDataImport: React.FC = () => {
           .from('inventory_master')
           .delete()
           .eq('inventory_id', targetInventoryId)
-          .in('material_type', typesInImport);
+          .in('material_type', typesInImport)
+          .or('origen.is.null,origen.neq.creada_en_conteo');
 
         if (deleteError) {
           throw new Error(`Error al eliminar datos existentes: ${deleteError.message}`);
         }
+
+        const { data: keptRefs, error: keptError } = await supabase
+          .from('inventory_master')
+          .select('referencia')
+          .eq('inventory_id', targetInventoryId)
+          .eq('origen', 'creada_en_conteo');
+        if (keptError) {
+          throw new Error(`Error al consultar referencias creadas en conteo: ${keptError.message}`);
+        }
+        (keptRefs || []).forEach((r) => preservedRefs.add(r.referencia.toUpperCase()));
       }
 
       // Step 3: Insert in batches of 500
@@ -610,9 +625,19 @@ const MasterDataImport: React.FC = () => {
 
       for (let i = 0; i < batches.length; i++) {
         const batch = batches[i];
-        const { error: insertError } = await supabase
+        const fresh = batch.filter((row) => !preservedRefs.has(String(row.referencia).toUpperCase()));
+        const known = batch.filter((row) => preservedRefs.has(String(row.referencia).toUpperCase()));
+        if (known.length > 0) {
+          const { error: upsertError } = await supabase
+            .from('inventory_master')
+            .upsert(known.map((row) => ({ ...row, inventory_id: targetInventoryId })) as any, { onConflict: 'inventory_id,referencia' });
+          if (upsertError) {
+            throw new Error(`Error al actualizar referencias creadas en conteo: ${upsertError.message}`);
+          }
+        }
+        const { error: insertError } = fresh.length === 0 ? { error: null } : await supabase
           .from('inventory_master')
-          .insert(batch.map((row) => ({ ...row, inventory_id: targetInventoryId })) as any);
+          .insert(fresh.map((row) => ({ ...row, inventory_id: targetInventoryId })) as any);
 
         if (insertError) {
           throw new Error(`Error al insertar lote ${i + 1}: ${insertError.message}`);

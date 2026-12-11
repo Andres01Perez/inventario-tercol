@@ -84,18 +84,22 @@ const PtMasterImport: React.FC<Props> = ({ currentCount, onSuccess }) => {
 
     try {
       // Reemplaza la maestra PT del inventario (arrastra ubicaciones y conteos por cascada)
-      const { error: delError } = await supabase.from('pt_master').delete().eq('inventory_id', inventoryId);
+      // Las referencias creadas durante el conteo no vienen del ERP: se conservan con sus ubicaciones.
+      const { error: delError } = await supabase.from('pt_master').delete().eq('inventory_id', inventoryId)
+        .or('origen.is.null,origen.neq.creada_en_conteo');
       if (delError) throw delError;
 
       for (let i = 0; i < data.length; i += BATCH) {
         const batch = data.slice(i, i + BATCH);
-        const { error } = await supabase.from('pt_master').insert(
+        // upsert: si el archivo trae una referencia creada en conteo, se actualiza su saldo sin tocar sus ubicaciones
+        const { error } = await supabase.from('pt_master').upsert(
           batch.map((r) => ({
             inventory_id: inventoryId,
             referencia: r.referencia,
             descripcion: r.descripcion,
             cant_erp: r.cant_erp,
-          }))
+          })),
+          { onConflict: 'inventory_id,referencia' }
         );
         if (error) throw error;
         setProgress(Math.round(Math.min(i + BATCH, data.length) / data.length * 100));

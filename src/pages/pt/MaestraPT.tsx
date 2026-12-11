@@ -6,6 +6,7 @@ import ReadOnlyBanner from '@/components/shared/ReadOnlyBanner';
 import InventorySelector from '@/components/shared/InventorySelector';
 import PtMasterImport from '@/components/pt/PtMasterImport';
 import PtBackupExport from '@/components/pt/PtBackupExport';
+import ReferenciasCreadasPanel from '@/components/superadmin/ReferenciasCreadasPanel';
 
 import { useInventory } from '@/contexts/InventoryContext';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -55,6 +56,8 @@ const MaestraPT: React.FC = () => {
 
 
         <ReadOnlyBanner />
+
+        <ReferenciasCreadasPanel familia="PT" />
 
         <Card>
           <CardHeader>

@@ -1,4 +1,6 @@
 import React, { useMemo, useState } from 'react';
+import { useReferenciasCreadas } from '@/hooks/useReferenciasCreadas';
+import { etiquetaNueva } from '@/lib/referenciaNueva';
 import { useNavigate } from 'react-router-dom';
 import { useInventory } from '@/contexts/InventoryContext';
 import { useValorizacion, useValorizacionResumen } from '@/hooks/useValorizacion';
@@ -27,6 +29,8 @@ type SignFilter = 'all' | 'neg' | 'pos' | 'zero';
 const ValorizacionPanel: React.FC = () => {
   const navigate = useNavigate();
   const { inventoryId, inventory } = useInventory();
+  const { data: creadasEnConteo = [] } = useReferenciasCreadas(inventoryId, 'mppp');
+  const refsCreadas = React.useMemo(() => new Set(creadasEnConteo.map(r => r.referencia)), [creadasEnConteo]);
   const { data: rows = [], isLoading, error } = useValorizacion(inventoryId);
   const {
     data: resumenRows = [],
@@ -296,7 +300,9 @@ const ValorizacionPanel: React.FC = () => {
                   className="cursor-pointer hover:bg-muted/50"
                   onClick={() => navigate(`/superadmin/auditoria/${r.bodega}?q=${encodeURIComponent(r.referencia)}&familia=${r.familia}`)}
                 >
-                  <TableCell className="font-medium break-all">{r.referencia}</TableCell>
+                  <TableCell className="font-medium break-all">{r.referencia}
+                    {refsCreadas.has(r.referencia) && <Badge variant="outline" className="block w-fit mt-1 text-xs border-amber-500/40 text-amber-700 dark:text-amber-400">{etiquetaNueva(r.sin_costo ? null : r.costo_u)}</Badge>}
+                  </TableCell>
                   <TableCell>{r.familia}</TableCell>
                   <TableCell>{r.bodega === 'almacen' ? 'Almacén' : 'Planta'}</TableCell>
                   <TableCell><Badge variant="outline">{r.estado}</Badge></TableCell>

@@ -16,7 +16,9 @@ import { Badge } from '@/components/ui/badge';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { toast } from 'sonner';
 import { friendlyCountError } from '@/lib/countErrorMessage';
-import { Check, Loader2, RefreshCw, Save, Search, CheckCircle2 } from 'lucide-react';
+import { Check, Loader2, Plus, RefreshCw, Save, Search, CheckCircle2 } from 'lucide-react';
+import AddPtLocationDialog from '@/components/pt/AddPtLocationDialog';
+import { puedeCrearReferencia } from '@/lib/referenciaNueva';
 import CountCalculator from '@/components/pt/CountCalculator';
 
 const PAGE_SIZE = 1000;
@@ -39,7 +41,7 @@ interface Props {
 }
 
 const PtTranscriptionTab: React.FC<Props> = ({ roundNumber, isAdminMode = false }) => {
-  const { user } = useAuth();
+  const { user, role } = useAuth();
   const { inventoryId, isReadOnly } = useInventory();
   const queryClient = useQueryClient();
   const isMobile = useIsMobile();
@@ -49,6 +51,7 @@ const PtTranscriptionTab: React.FC<Props> = ({ roundNumber, isAdminMode = false 
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [validatingRefs, setValidatingRefs] = useState<Set<string>>(new Set());
   const [search, setSearch] = useState('');
+  const [addOpen, setAddOpen] = useState(false);
   const debouncedSearch = useDebounce(search, 300);
 
   // Las rondas 1 y 2 comparten la ronda de auditoría 1 de la maestra
@@ -299,6 +302,18 @@ const PtTranscriptionTab: React.FC<Props> = ({ roundNumber, isAdminMode = false 
         </div>
         <div className="flex items-center justify-between sm:justify-end gap-2">
           <Badge variant="secondary">{locations.length} pendientes</Badge>
+          {puedeCrearReferencia(role) && !isReadOnly && (
+            <Button
+              variant="outline"
+              size={isMobile ? 'icon' : 'sm'}
+              className={isMobile ? 'h-11 w-11' : undefined}
+              onClick={() => setAddOpen(true)}
+              aria-label="Agregar Referencia"
+            >
+              <Plus className={`h-4 w-4 ${isMobile ? '' : 'mr-2'}`} />
+              {!isMobile && 'Agregar Referencia'}
+            </Button>
+          )}
           <Button
             variant="outline"
             size={isMobile ? 'icon' : 'sm'}
@@ -415,6 +430,8 @@ const PtTranscriptionTab: React.FC<Props> = ({ roundNumber, isAdminMode = false 
           ))}
         </Accordion>
       )}
+
+      <AddPtLocationDialog open={addOpen} onOpenChange={setAddOpen} onGoToReference={setSearch} />
     </div>
   );
 };

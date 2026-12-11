@@ -27,6 +27,8 @@ import {
 } from '@/components/ui/dialog';
 import LocationsImport from '@/components/shared/LocationsImport';
 import CreateLocationDialog from '@/components/shared/CreateLocationDialog';
+import AddLocationDialog from '@/components/supervisor/AddLocationDialog';
+import { normalizarReferencia } from '@/lib/referenciaNueva';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
@@ -102,6 +104,7 @@ const GestionUbicacion: React.FC = () => {
   const [filterSupervisor, setFilterSupervisor] = useState<string>('all');
   const [showImportDialog, setShowImportDialog] = useState(false);
   const [createDialogRef, setCreateDialogRef] = useState<string | null>(null);
+  const [newReference, setNewReference] = useState<string | null>(null);
 
   const isSuperadmin = role === 'superadmin';
   const isAdminMP = role === 'admin_mp';
@@ -468,6 +471,12 @@ const GestionUbicacion: React.FC = () => {
               <CheckCircle className="w-12 h-12 text-green-500 mb-4" />
               <p className="text-foreground font-medium">¡Todo configurado!</p>
               <p className="text-sm text-muted-foreground">No hay referencias que coincidan con los filtros</p>
+              {normalizarReferencia(searchTerm) && (
+                <Button variant="outline" className="mt-4" onClick={() => setNewReference(normalizarReferencia(searchTerm))}>
+                  <Plus className="w-4 h-4 mr-2" />
+                  Crear referencia nueva '{normalizarReferencia(searchTerm)}'
+                </Button>
+              )}
             </div>
           ) : (
             <div className="overflow-x-auto">
@@ -716,6 +725,14 @@ const GestionUbicacion: React.FC = () => {
           refetch();
           queryClient.invalidateQueries({ queryKey: ['locations-responsables'] });
         }}
+      />
+      {/* Crear una referencia que no existe en la maestra */}
+      <AddLocationDialog
+        open={!!newReference}
+        onOpenChange={(open) => { if (!open) setNewReference(null); }}
+        initialNewReference={newReference}
+        onGoToReference={(ref) => { setSearchTerm(ref); setCurrentPage(1); }}
+        onSuccess={(ref) => { setSearchTerm(ref); setCurrentPage(1); refetch(); }}
       />
     </AppLayout>
   );

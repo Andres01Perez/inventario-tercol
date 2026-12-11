@@ -1,5 +1,7 @@
 import React, { useState, useMemo, useCallback } from 'react';
 import { useSearchParams } from 'react-router-dom';
+import { useReferenciasCreadas } from '@/hooks/useReferenciasCreadas';
+import { etiquetaNueva } from '@/lib/referenciaNueva';
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { useInventory } from '@/contexts/InventoryContext';
@@ -154,6 +156,8 @@ const AuditoriaBodegaTable: React.FC<Props> = ({ bodega, materialType }) => {
   const queryClient = useQueryClient();
   const { inventoryId, isReadOnly } = useInventory();
   const { isExporting, exportAuditoriaBodega } = useExportToExcel();
+  const { data: creadasEnConteo = [] } = useReferenciasCreadas(inventoryId, 'mppp');
+  const refsCreadas = React.useMemo(() => new Set(creadasEnConteo.map(r => r.referencia)), [creadasEnConteo]);
   const [searchParams] = useSearchParams();
   const initialQ = searchParams.get('q') ?? '';
 
@@ -770,6 +774,7 @@ const AuditoriaBodegaTable: React.FC<Props> = ({ bodega, materialType }) => {
           {hasMultipleLocations && (isExpanded ? <ChevronDown className="w-4 h-4 text-muted-foreground flex-shrink-0" /> : <ChevronRight className="w-4 h-4 text-muted-foreground flex-shrink-0" />)}
           <span className="min-w-0 break-words whitespace-normal leading-tight">{group.referencia}
             {ajustes.some(a => a.referencia === group.referencia && a.bodega === bodega) && <Badge variant="outline" className="block w-fit mt-1 text-xs">Ajuste de cierre</Badge>}
+            {refsCreadas.has(group.referencia) && <Badge variant="outline" className="block w-fit mt-1 text-xs border-amber-500/40 text-amber-700 dark:text-amber-400">{etiquetaNueva(group.costoUnitario)}</Badge>}
           </span>
           {hasMultipleLocations && <Badge variant="secondary" className="text-xs flex-shrink-0">{group.displayRows.length}</Badge>}
         </div>

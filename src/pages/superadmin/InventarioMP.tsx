@@ -16,6 +16,9 @@ import {
 } from 'lucide-react';
 import { useExportToExcel } from '@/hooks/useExportToExcel';
 import ActualizarCostosDialog from '@/components/superadmin/ActualizarCostosDialog';
+import ReferenciasCreadasPanel from '@/components/superadmin/ReferenciasCreadasPanel';
+import { Badge } from '@/components/ui/badge';
+import { etiquetaNueva, ORIGEN_CREADA } from '@/lib/referenciaNueva';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import {
@@ -50,9 +53,10 @@ const InventarioMP: React.FC = () => {
   const [searchTerm, setSearchTerm] = useState('');
   const [currentPage, setCurrentPage] = useState(1);
   const [costsOpen, setCostsOpen] = useState(false);
+  const [soloCreadas, setSoloCreadas] = useState(false);
 
   const { data, isLoading, refetch } = useQuery({
-    queryKey: ['inventory-mp', searchTerm, currentPage, inventoryId],
+    queryKey: ['inventory-mp', searchTerm, currentPage, inventoryId, soloCreadas],
     enabled: !!inventoryId,
     queryFn: async () => {
       let query = supabase
@@ -64,6 +68,9 @@ const InventarioMP: React.FC = () => {
 
       if (searchTerm) {
         query = query.ilike('referencia', `%${searchTerm}%`);
+      }
+      if (soloCreadas) {
+        query = query.eq('origen', ORIGEN_CREADA);
       }
 
       const from = (currentPage - 1) * ITEMS_PER_PAGE;
@@ -113,6 +120,7 @@ const InventarioMP: React.FC = () => {
 
   const columns = [
     { key: 'referencia', label: 'Referencia', editable: false },
+    { key: 'descripcion', label: 'Descripción', editable: true, type: 'text' as const },
     { key: 'control', label: 'Control', editable: true, type: 'text' as const },
     { key: 'cant_alm_mp', label: 'Cant. Almacén', editable: true, type: 'number' as const },
     { key: 'cant_prov_d', label: 'Cant. Prov D', editable: true, type: 'number' as const },
@@ -169,6 +177,14 @@ const InventarioMP: React.FC = () => {
               Actualizar costos
             </Button>
           )}
+          <Button
+            variant={soloCreadas ? 'default' : 'outline'}
+            size="sm"
+            aria-pressed={soloCreadas}
+            onClick={() => { setSoloCreadas(v => !v); setCurrentPage(1); }}
+          >
+            Creadas en conteo
+          </Button>
           <span className="text-sm text-muted-foreground">
             {data?.total || 0} referencias
           </span>
@@ -178,6 +194,7 @@ const InventarioMP: React.FC = () => {
       {/* Table */}
       <main>
         <ReadOnlyBanner />
+        <ReferenciasCreadasPanel familia="MP" />
         <div className="bg-card rounded-lg border border-border overflow-hidden">
           {isLoading ? (
             <div className="flex items-center justify-center py-12">
@@ -213,7 +230,14 @@ const InventarioMP: React.FC = () => {
                               type={col.type}
                             />
                           ) : (
-                            <span className="font-medium">{item[col.key as keyof typeof item] as string}</span>
+                            <span className="font-medium">
+                              {item[col.key as keyof typeof item] as string}
+                              {col.key === 'referencia' && item.origen === ORIGEN_CREADA && (
+                                <Badge variant="outline" className="ml-2 border-amber-500/40 text-amber-700 dark:text-amber-400" title={item.descripcion ?? undefined}>
+                                  {etiquetaNueva(item.costo_u_mp)}
+                                </Badge>
+                              )}
+                            </span>
                           )}
                         </TableCell>
                       ))}
