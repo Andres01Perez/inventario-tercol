@@ -171,8 +171,7 @@ export const parseLocationsExcel = async (file: File): Promise<LocationsParseRes
     return { data, errors, warnings };
   } catch (error) {
     console.error('Error parsing Excel:', error);
-    errors.push('Error al leer el archivo. Asegúrate de que sea un archivo Excel válido (.xlsx, .xls)');
-    return { data, errors, warnings };
+    throw error;
   }
 };
 

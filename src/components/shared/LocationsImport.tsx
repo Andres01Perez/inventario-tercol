@@ -10,6 +10,7 @@ import {
 } from '@/lib/locationsParser';
 import * as XLSX from 'xlsx';
 import { bodegaEfectiva, claveUbicacion, separarDuplicadas } from '@/lib/ubicacionesDuplicadas';
+import { createImportErrorReport, formatImportErrorForCopy, ImportErrorReport } from '@/lib/importErrors';
 import {
   Upload,
   Download,
@@ -18,6 +19,7 @@ import {
   AlertCircle,
   AlertTriangle,
   MapPin,
+  Copy,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Progress } from '@/components/ui/progress';
@@ -54,9 +56,9 @@ const LocationsImport: React.FC<LocationsImportProps> = ({ onSuccess, onClose })
   const [state, setState] = useState<ImportState>('idle');
   const [parsedData, setParsedData] = useState<LocationWithStatus[]>([]);
   const [bodegaAdmins, setBodegaAdmins] = useState<{ almacen?: string; planta?: string }>({});
-  const [errors, setErrors] = useState<string[]>([]);
+  const [errorReport, setErrorReport] = useState<ImportErrorReport | null>(null);
+  const [fileName, setFileName] = useState('');
   const [warnings, setWarnings] = useState<string[]>([]);
-  const [invalidReferences, setInvalidReferences] = useState<string[]>([]);
   const [omitted, setOmitted] = useState<OmittedLocation[]>([]);
   const [progress, setProgress] = useState(0);
   const [importStats, setImportStats] = useState({ created: 0, updated: 0, skipped: 0 });
@@ -73,7 +75,7 @@ const LocationsImport: React.FC<LocationsImportProps> = ({ onSuccess, onClose })
       .select('user_id, role')
       .in('role', ['admin_mp', 'admin_pp']);
 
-    if (error) throw new Error(`Error al consultar admins: ${error.message}`);
+    if (error) throw error;
 
     const adminMp = roleRows?.find(r => r.role === 'admin_mp')?.user_id;
     const adminPp = roleRows?.find(r => r.role === 'admin_pp')?.user_id;
@@ -111,7 +113,7 @@ const LocationsImport: React.FC<LocationsImportProps> = ({ onSuccess, onClose })
         
         if (error) {
           console.error('[LOCATIONS-IMPORT] Error validando referencias:', error);
-          throw new Error(`Error al validar referencias: ${error.message}`);
+          throw error;
         }
         
         if (existingRefs) {
@@ -145,7 +147,7 @@ const LocationsImport: React.FC<LocationsImportProps> = ({ onSuccess, onClose })
           .in('master_reference', batch)
           .order('id')
           .range(from, from + 999);
-        if (error) throw new Error(`Error al consultar ubicaciones existentes: ${error.message}`);
+        if (error) throw error;
         for (const row of data ?? []) {
           const bodega = row.assigned_admin_id === admins.almacen ? 'almacen' : row.assigned_admin_id === admins.planta ? 'planta' : null;
           const key = bodega ? claveUbicacion(row.master_reference, bodega, row.location_name) : null;
@@ -182,16 +184,23 @@ const LocationsImport: React.FC<LocationsImportProps> = ({ onSuccess, onClose })
     }
 
     setState('parsing');
-    setErrors([]);
+    setFileName(file.name);
+    setErrorReport(null);
     setWarnings([]);
-    setInvalidReferences([]);
     setOmitted([]);
 
     try {
       const result = await parseLocationsExcel(file);
       
       if (result.errors.length > 0) {
-        setErrors(result.errors);
+        setErrorReport(createImportErrorReport(null, {
+          stage: 'archivo',
+          fileName: file.name,
+          title: 'El archivo contiene errores',
+          summary: `Se encontraron ${result.errors.length} problemas en la plantilla.`,
+          action: 'Corrige las filas indicadas y vuelve a seleccionar el archivo.',
+          items: result.errors,
+        }));
         setState('error');
         return;
       }
@@ -207,13 +216,21 @@ const LocationsImport: React.FC<LocationsImportProps> = ({ onSuccess, onClose })
         masterInfo = validation.master;
         
         if (notFound.length > 0) {
-          setInvalidReferences(notFound);
+          const missingRows = result.data.filter(loc => notFound.includes(loc.master_reference));
+          setErrorReport(createImportErrorReport(null, {
+            stage: 'referencias',
+            fileName: file.name,
+            title: `Referencias no encontradas en la maestra (${notFound.length})`,
+            summary: 'Estas referencias no existen en la maestra del inventario seleccionado.',
+            action: 'Verifica la digitación o crea primero las referencias en la maestra. Después vuelve a cargar la plantilla.',
+            items: missingRows.map(loc => `Fila ${loc.rowNumber} · ${loc.master_reference} · ${loc.bodega === 'almacen' ? 'Almacén' : 'Planta'} · ${loc.location_name || 'sin ubicación'}`),
+          }));
           setState('error');
           return;
         }
       } catch (validationError) {
         console.error('[LOCATIONS-IMPORT] Error en validación:', validationError);
-        setErrors([`Error al validar referencias: ${validationError instanceof Error ? validationError.message : 'Error desconocido'}`]);
+        setErrorReport(createImportErrorReport(validationError, { stage: 'referencias', fileName: file.name }));
         setState('error');
         return;
       }
@@ -225,7 +242,7 @@ const LocationsImport: React.FC<LocationsImportProps> = ({ onSuccess, onClose })
         setBodegaAdmins(admins);
       } catch (adminError) {
         console.error('[LOCATIONS-IMPORT] Error resolviendo admins:', adminError);
-        setErrors([adminError instanceof Error ? adminError.message : 'Error al resolver admins de bodega']);
+        setErrorReport(createImportErrorReport(adminError, { stage: 'responsables', fileName: file.name }));
         setState('error');
         return;
       }
@@ -246,7 +263,7 @@ const LocationsImport: React.FC<LocationsImportProps> = ({ onSuccess, onClose })
         nuevas = separadas.nuevas.map(f => f.loc);
         setOmitted(separadas.omitidas.map(o => ({ loc: o.fila.loc, bodega: o.fila.bodega, motivo: o.motivo })));
       } catch (dupError) {
-        setErrors([dupError instanceof Error ? dupError.message : 'Error al revisar ubicaciones duplicadas']);
+        setErrorReport(createImportErrorReport(dupError, { stage: 'duplicados', fileName: file.name }));
         setState('error');
         return;
       }
@@ -260,10 +277,10 @@ const LocationsImport: React.FC<LocationsImportProps> = ({ onSuccess, onClose })
       setState('preview');
     } catch (error) {
       console.error('Error processing file:', error);
-      setErrors(['Error al procesar el archivo']);
+      setErrorReport(createImportErrorReport(error, { stage: 'archivo', fileName: file.name }));
       setState('error');
     }
-  }, [toast]);
+  }, [toast, inventoryId]);
 
   const handleDrop = useCallback((e: React.DragEvent<HTMLDivElement>) => {
     e.preventDefault();
@@ -282,27 +299,41 @@ const LocationsImport: React.FC<LocationsImportProps> = ({ onSuccess, onClose })
 
   const handleImport = async () => {
     setState('importing');
+    setErrorReport(null);
     setProgress(0);
 
     const toCreate = parsedData;
     const total = toCreate.length;
-    
+
     if (total === 0) {
-      setErrors([omitted.length > 0
-        ? `No hay ubicaciones nuevas: las ${omitted.length} filas del archivo ya existen o están repetidas`
-        : 'No hay ubicaciones para importar']);
+      setErrorReport(createImportErrorReport(null, {
+        stage: 'duplicados',
+        fileName,
+        title: 'No hay ubicaciones nuevas para importar',
+        summary: omitted.length > 0
+          ? `Las ${omitted.length} filas del archivo ya existen o están repetidas.`
+          : 'La plantilla no contiene ubicaciones válidas para importar.',
+        action: omitted.length > 0
+          ? 'Descarga la lista de omitidas para revisarlas o vuelve al conteo en las ubicaciones existentes.'
+          : 'Revisa la plantilla y vuelve a seleccionarla.',
+        items: omitted.map(o => `Fila ${o.loc.rowNumber} · ${o.loc.master_reference} · ${o.bodega === 'almacen' ? 'Almacén' : 'Planta'} · ${o.loc.location_name || 'sin ubicación'} — ${o.motivo === 'base' ? 'ya existe' : 'repetida en el archivo'}`),
+      }));
       setState('error');
       return;
     }
 
     let processed = 0;
     let created = 0;
+    let failedBatch: LocationWithStatus[] = [];
+    let failedBatchNumber = 0;
+    const insertBatchSize = 500;
+    const totalBatches = Math.ceil(total / insertBatchSize);
 
     try {
-      // Insert locations in batches of 500
-      const insertBatchSize = 500;
       for (let i = 0; i < toCreate.length; i += insertBatchSize) {
         const batch = toCreate.slice(i, i + insertBatchSize);
+        failedBatch = batch;
+        failedBatchNumber += 1;
         const { error } = await supabase
           .from('locations')
           .insert(batch.map(loc => ({
@@ -320,39 +351,61 @@ const LocationsImport: React.FC<LocationsImportProps> = ({ onSuccess, onClose })
           })));
 
         if (error) throw error;
-        
+
         created += batch.length;
         processed += batch.length;
         setProgress(Math.round((processed / total) * 100));
       }
-
-      setImportStats({ created, updated: 0, skipped: omitted.length });
-      setState('success');
-      
-      toast({
-        title: 'Importación exitosa',
-        description: omitted.length > 0
-          ? `${created} ubicaciones importadas · ${omitted.length} omitidas por duplicadas`
-          : `${created} ubicaciones importadas`,
-      });
-
-      onSuccess();
     } catch (error) {
       console.error('Error importing:', error);
-      const detail = (error as { message?: string })?.message;
-      setErrors([detail ? `Error durante la importación: ${detail}` : 'Error durante la importación']);
+      setErrorReport(createImportErrorReport(error, {
+        stage: 'guardado',
+        fileName,
+        rows: failedBatch.map(loc => ({
+          rowNumber: loc.rowNumber,
+          reference: loc.master_reference,
+          bodega: loc.bodega === 'almacen' ? 'Almacén' : 'Planta',
+          location: loc.location_name,
+        })),
+        batchNumber: failedBatchNumber,
+        totalBatches,
+        createdBeforeError: created,
+      }));
       setState('error');
+      return;
     }
+
+    setImportStats({ created, updated: 0, skipped: omitted.length });
+    setState('success');
+
+    toast({
+      title: 'Importación exitosa',
+      description: omitted.length > 0
+        ? `${created} ubicaciones importadas · ${omitted.length} omitidas por duplicadas`
+        : `${created} ubicaciones importadas`,
+    });
+
+    onSuccess();
   };
 
   const resetState = () => {
     setState('idle');
     setParsedData([]);
-    setErrors([]);
+    setErrorReport(null);
+    setFileName('');
     setWarnings([]);
-    setInvalidReferences([]);
     setOmitted([]);
     setProgress(0);
+  };
+
+  const copyErrorReport = async () => {
+    if (!errorReport) return;
+    try {
+      await navigator.clipboard.writeText(formatImportErrorForCopy(errorReport));
+      toast({ title: 'Diagnóstico copiado' });
+    } catch {
+      toast({ title: 'No se pudo copiar el diagnóstico', variant: 'destructive' });
+    }
   };
 
   const validCount = parsedData.length;
@@ -423,41 +476,62 @@ const LocationsImport: React.FC<LocationsImportProps> = ({ onSuccess, onClose })
       )}
 
       {/* Estado: Error */}
-      {state === 'error' && (
+      {state === 'error' && errorReport && (
         <div className="space-y-4">
           <div className="bg-destructive/10 border border-destructive/30 rounded-lg p-4">
             <div className="flex items-start gap-3">
               <AlertCircle className="w-5 h-5 text-destructive shrink-0 mt-0.5" />
-              <div className="flex-1">
-                {invalidReferences.length > 0 ? (
-                  <>
-                    <p className="font-medium text-destructive mb-2">
-                      Referencias no encontradas en la maestra ({invalidReferences.length}):
-                    </p>
-                    <div className="max-h-40 overflow-y-auto bg-background/50 rounded p-2 mb-2">
-                      <ul className="text-sm text-destructive/80 space-y-1 font-mono">
-                        {invalidReferences.map((ref, i) => (
-                          <li key={i}>• {ref}</li>
-                        ))}
-                      </ul>
-                    </div>
-                    <p className="text-sm text-muted-foreground">
-                      Verifica que estas referencias existan en la maestra de inventario antes de importar.
-                    </p>
-                  </>
-                ) : (
-                  <>
-                    <p className="font-medium text-destructive mb-2">Errores encontrados:</p>
-                    <ul className="text-sm text-destructive/80 space-y-1">
-                      {errors.map((error, i) => (
-                        <li key={i}>{error}</li>
-                      ))}
-                    </ul>
-                  </>
+              <div className="flex-1 min-w-0 space-y-3">
+                <div>
+                  <p className="font-medium text-destructive">{errorReport.title}</p>
+                  <p className="text-xs text-muted-foreground mt-1">Etapa: {errorReport.stageLabel}</p>
+                </div>
+
+                {errorReport.context.length > 0 && (
+                  <div className="text-xs text-muted-foreground space-y-0.5">
+                    {errorReport.context.map((line, i) => <p key={i}>{line}</p>)}
+                  </div>
                 )}
+
+                <p className="text-sm text-foreground whitespace-pre-wrap break-words">{errorReport.summary}</p>
+                {errorReport.action && <p className="text-sm text-muted-foreground"><strong>Qué hacer:</strong> {errorReport.action}</p>}
+
+                {errorReport.items.length > 0 && (
+                  <div className="max-h-44 overflow-y-auto bg-background/60 rounded p-2">
+                    <p className="text-xs font-medium text-foreground mb-1">Filas relacionadas:</p>
+                    <ul className="text-xs text-destructive/90 space-y-1">
+                      {errorReport.items.slice(0, 100).map((item, i) => <li key={i}>{item}</li>)}
+                      {errorReport.items.length > 100 && <li>... y {errorReport.items.length - 100} más</li>}
+                    </ul>
+                  </div>
+                )}
+
+                {errorReport.serverDetails.length > 0 && (
+                  <div className="rounded bg-background/60 p-2 text-xs text-foreground space-y-1">
+                    {errorReport.serverDetails.map((detail, i) => <p key={i} className="whitespace-pre-wrap break-words">{detail}</p>)}
+                  </div>
+                )}
+
+                {errorReport.technical.length > 0 && (
+                  <details className="rounded bg-background/60 p-2 text-xs">
+                    <summary className="cursor-pointer font-medium text-foreground">Ver diagnóstico técnico</summary>
+                    <pre className="mt-2 whitespace-pre-wrap break-words text-muted-foreground font-sans">{errorReport.technical.join('\n')}</pre>
+                  </details>
+                )}
+
+                <Button type="button" variant="outline" size="sm" onClick={copyErrorReport}>
+                  <Copy className="w-4 h-4 mr-2" />
+                  Copiar diagnóstico
+                </Button>
               </div>
             </div>
           </div>
+          {omitted.length > 0 && (
+            <Button variant="outline" onClick={downloadOmitted} className="w-full">
+              <Download className="w-4 h-4 mr-2" />
+              Descargar lista de omitidas
+            </Button>
+          )}
           <Button variant="outline" onClick={resetState} className="w-full">
             Intentar de nuevo
           </Button>

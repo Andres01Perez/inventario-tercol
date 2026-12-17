@@ -87,4 +87,17 @@ describe('importación', () => {
     const again = separarDuplicadas([f('A', 'Bodega 1'), f('B', 'Bodega 3')], new Set([claveUbicacion('A', 'planta', 'Bodega 1')!, claveUbicacion('B', 'planta', 'Bodega 3')!]));
     expect(again.nuevas.length).toBe(0);
   });
+  it('omite la fila 3 de la plantilla AL182 y conserva las otras tres', () => {
+    const filas = [
+      { rowNumber: 2, referencia: 'AL182', bodega: 'planta' as const, location_name: 'BODEGA 3', activo: true },
+      { rowNumber: 3, referencia: 'AL182', bodega: 'planta' as const, location_name: 'BODEGA 3', activo: true },
+      { rowNumber: 4, referencia: 'AL914', bodega: 'planta' as const, location_name: 'BODEGA 4', activo: false },
+      { rowNumber: 5, referencia: 'AL182', bodega: 'almacen' as const, location_name: 'BODEGA 1', activo: true },
+    ];
+    const { nuevas, omitidas } = separarDuplicadas(filas, new Set());
+    expect(nuevas.map(f => f.rowNumber)).toEqual([2, 4, 5]);
+    expect(omitidas).toHaveLength(1);
+    expect(omitidas[0].fila.rowNumber).toBe(3);
+    expect(omitidas[0].motivo).toBe('archivo');
+  });
 });
