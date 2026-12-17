@@ -22,9 +22,11 @@ import { Badge } from '@/components/ui/badge';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import PrintableSheet from '@/components/supervisor/PrintableSheet';
 import AddLocationDialog from '@/components/supervisor/AddLocationDialog';
+import MoverPuntoDialog from '@/components/supervisor/MoverPuntoDialog';
+import { puedeMoverPunto } from '@/lib/moverPunto';
 import { toast } from 'sonner';
 import { friendlyCountError } from '@/lib/countErrorMessage';
-import { Loader2, CheckCircle2, RefreshCw, MapPin, Save, Printer, Plus, Info, Search, Bug, AlertTriangle } from 'lucide-react';
+import { Loader2, CheckCircle2, RefreshCw, MapPin, Save, ArrowLeftRight, Printer, Plus, Info, Search, Bug, AlertTriangle } from 'lucide-react';
 
 // Popover component for location info on mobile
 const LocationInfoPopover: React.FC<{ location: Location }> = ({ location }) => (
@@ -109,6 +111,7 @@ const GroupedTranscriptionTab: React.FC<GroupedTranscriptionTabProps> = ({
   const [printDialogOpen, setPrintDialogOpen] = useState(false);
   const [printZoneData, setPrintZoneData] = useState<{ name: string; locations: Location[] } | null>(null);
   const [addLocationOpen, setAddLocationOpen] = useState(false);
+  const [moverPuntoOpen, setMoverPuntoOpen] = useState(false);
   
   // Lock para evitar llamadas duplicadas a validación
   const [validatingRefs, setValidatingRefs] = useState<Set<string>>(new Set());
@@ -781,15 +784,23 @@ const GroupedTranscriptionTab: React.FC<GroupedTranscriptionTabProps> = ({
         )}
       </div>
 
-      <div className="flex justify-between items-center">
-        <Button 
-          variant="default" 
-          size="sm" 
-          onClick={() => setAddLocationOpen(true)}
-        >
-          <Plus className="w-4 h-4 mr-2" />
-          Agregar Referencia
-        </Button>
+      <div className="flex flex-wrap justify-between items-center gap-2">
+        <div className="flex flex-wrap gap-2">
+          <Button 
+            variant="default" 
+            size="sm" 
+            onClick={() => setAddLocationOpen(true)}
+          >
+            <Plus className="w-4 h-4 mr-2" />
+            Agregar Referencia
+          </Button>
+          {puedeMoverPunto(role) && !isReadOnly && (
+            <Button variant="outline" size="sm" onClick={() => setMoverPuntoOpen(true)}>
+              <ArrowLeftRight className="w-4 h-4 mr-2" />
+              Mover de punto
+            </Button>
+          )}
+        </div>
         <div className="flex gap-2">
           <Button 
             variant="outline" 
@@ -1009,6 +1020,12 @@ const GroupedTranscriptionTab: React.FC<GroupedTranscriptionTabProps> = ({
         onOpenChange={setAddLocationOpen}
         roundNumber={roundNumber}
         onGoToReference={setLocalSearchTerm}
+      />
+
+      <MoverPuntoDialog
+        open={moverPuntoOpen}
+        onOpenChange={setMoverPuntoOpen}
+        onSuccess={setLocalSearchTerm}
       />
     </div>
   );

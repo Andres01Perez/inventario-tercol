@@ -1471,6 +1471,10 @@ export type Database = {
       is_superadmin: { Args: { _user_id: string }; Returns: boolean }
       is_viewer: { Args: { _user_id: string }; Returns: boolean }
       location_bodega: { Args: { _assigned_admin_id: string }; Returns: string }
+      mover_punto_referencia: {
+        Args: { _location_id: string; _punto: string }
+        Returns: Json
+      }
       normalize_location_name: { Args: { _n: string }; Returns: string }
       previsualizar_ajustes_cierre: {
         Args: { _filas: Json; _inventory_id: string }
@@ -1509,6 +1513,16 @@ export type Database = {
         Args: { _inventory_id: string; _referencia: string; _user_id: string }
         Returns: Json
       }
+      puede_mover_punto_en: {
+        Args: {
+          _bodega: string
+          _inventory_id: string
+          _nombre: string
+          _uid: string
+        }
+        Returns: boolean
+      }
+      puntos_de_bodega: { Args: { _location_id: string }; Returns: string[] }
       referencias_parecidas: {
         Args: { _inventory_id: string; _texto: string; _tipo: string }
         Returns: Json
@@ -1581,6 +1595,18 @@ export type Database = {
           total_conteos: number
           validado: number
           validado_ronda: number
+        }[]
+      }
+      ubicaciones_movibles: {
+        Args: { _busqueda?: string; _inventory_id: string }
+        Returns: {
+          bodega: string
+          descripcion: string
+          lider: string
+          location_id: string
+          location_name: string
+          punto_referencia: string
+          referencia: string
         }[]
       }
       update_master_costs: {
