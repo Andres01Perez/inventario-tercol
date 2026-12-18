@@ -167,3 +167,125 @@ export const ACCION_LABEL: Record<AccionSugerida, string> = {
   requiere_decision: 'Requiere decisión',
   revision_manual: 'Revisión manual',
 };
+
+// ---------------------------------------------------------------------------
+// Importación: el usuario elige la ubicación final de cada referencia repetida.
+// ---------------------------------------------------------------------------
+
+export interface UbicacionExistente {
+  id: string;
+  punto_referencia: string | null;
+  location_detail: string | null;
+  subcategoria: string | null;
+  metodo_conteo: string | null;
+  observaciones: string | null;
+  /** Con conteos o validada: no se puede reemplazar (el servidor lo vuelve a comprobar). */
+  tieneConteos: boolean;
+}
+
+/** 'existente' = se conserva la del inventario; un número = índice de la fila del archivo elegida. */
+export type Eleccion = 'existente' | number;
+
+export interface GrupoRepetido<T extends FilaArchivo> {
+  clave: string;
+  referencia: string;
+  bodega: BodegaAuditoria;
+  location_name: string;
+  existente: UbicacionExistente | null;
+  filas: T[];
+  /** La existente tiene conteos: queda fija como ubicación final. */
+  bloqueado: boolean;
+}
+
+export type ResultadoCambio = 'final' | 'descartada' | 'actualizada';
+export type ElegidaPor = 'usuario' | 'auto_primera' | 'auto_conteos';
+
+export interface CambioRepetida<T extends FilaArchivo> {
+  grupo: GrupoRepetido<T>;
+  /** null cuando es la ubicación que ya estaba en el inventario. */
+  fila: T | null;
+  resultado: ResultadoCambio;
+  elegidaPor: ElegidaPor;
+}
+
+/** Separa las filas sin conflicto de los grupos en los que hay que elegir la ubicación final. */
+export function agruparRepetidas<T extends FilaArchivo>(filas: T[], existentes: Map<string, UbicacionExistente>) {
+  const porClave = new Map<string, T[]>();
+  const sinClave: T[] = [];
+  for (const fila of filas) {
+    const clave = fila.activo ? claveUbicacion(fila.referencia, fila.bodega, fila.location_name) : null;
+    if (clave === null) { sinClave.push(fila); continue; }
+    const lista = porClave.get(clave);
+    if (lista) lista.push(fila); else porClave.set(clave, [fila]);
+  }
+  const libres: T[] = [...sinClave];
+  const grupos: GrupoRepetido<T>[] = [];
+  for (const [clave, lista] of porClave) {
+    const existente = existentes.get(clave) ?? null;
+    if (!existente && lista.length === 1) { libres.push(lista[0]); continue; }
+    grupos.push({
+      clave,
+      referencia: lista[0].referencia,
+      bodega: lista[0].bodega,
+      location_name: normalizeLocationName(lista[0].location_name) ?? '',
+      existente,
+      filas: lista,
+      bloqueado: !!existente?.tieneConteos,
+    });
+  }
+  return { libres, grupos };
+}
+
+/** Elección que se aplica si el usuario no toca el grupo: la primera registrada. */
+export function eleccionPorDefecto<T extends FilaArchivo>(grupo: GrupoRepetido<T>): Eleccion {
+  return grupo.existente ? 'existente' : 0;
+}
+
+/** Elección efectiva: la del usuario si es válida; un grupo con conteos siempre conserva la existente. */
+export function eleccionEfectiva<T extends FilaArchivo>(grupo: GrupoRepetido<T>, elegida?: Eleccion): Eleccion {
+  if (grupo.bloqueado) return 'existente';
+  if (elegida === 'existente') return grupo.existente ? 'existente' : 0;
+  if (typeof elegida === 'number' && elegida >= 0 && elegida < grupo.filas.length) return elegida;
+  return eleccionPorDefecto(grupo);
+}
+
+/**
+ * Aplica las elecciones: filas a insertar, ubicaciones existentes a actualizar
+ * con los datos de la fila elegida, y la lista de cambios (una línea por lugar repetido).
+ */
+export function resolverRepetidas<T extends FilaArchivo>(
+  grupos: GrupoRepetido<T>[],
+  elecciones: Record<string, Eleccion> = {},
+  tocadas: ReadonlySet<string> = new Set(),
+) {
+  const insertar: T[] = [];
+  const actualizar: Array<{ existente: UbicacionExistente; fila: T; grupo: GrupoRepetido<T> }> = [];
+  const cambios: CambioRepetida<T>[] = [];
+  for (const grupo of grupos) {
+    const eleccion = eleccionEfectiva(grupo, elecciones[grupo.clave]);
+    const elegidaPor: ElegidaPor = grupo.bloqueado ? 'auto_conteos' : tocadas.has(grupo.clave) ? 'usuario' : 'auto_primera';
+    if (grupo.existente) {
+      cambios.push({ grupo, fila: null, resultado: eleccion === 'existente' ? 'final' : 'actualizada', elegidaPor });
+    }
+    grupo.filas.forEach((fila, i) => {
+      const elegida = eleccion === i;
+      cambios.push({ grupo, fila, resultado: elegida ? 'final' : 'descartada', elegidaPor });
+      if (!elegida) return;
+      if (grupo.existente) actualizar.push({ existente: grupo.existente, fila, grupo });
+      else insertar.push(fila);
+    });
+  }
+  return { insertar, actualizar, cambios };
+}
+
+export const RESULTADO_CAMBIO_LABEL: Record<ResultadoCambio, string> = {
+  final: 'Ubicación final',
+  descartada: 'Descartada',
+  actualizada: 'Actualizada en el inventario',
+};
+
+export const ELEGIDA_POR_LABEL: Record<ElegidaPor, string> = {
+  usuario: 'Usuario',
+  auto_primera: 'Automático (primera)',
+  auto_conteos: 'Automático (tiene conteos)',
+};

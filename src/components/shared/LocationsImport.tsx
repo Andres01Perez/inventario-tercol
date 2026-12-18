@@ -1,4 +1,4 @@
-import React, { useState, useCallback } from 'react';
+import React, { useState, useCallback, useMemo } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { useInventory } from '@/contexts/InventoryContext';
 
@@ -9,7 +9,10 @@ import {
   ParsedLocation 
 } from '@/lib/locationsParser';
 import * as XLSX from 'xlsx';
-import { bodegaEfectiva, claveUbicacion, separarDuplicadas } from '@/lib/ubicacionesDuplicadas';
+import {
+  agruparRepetidas, bodegaEfectiva, claveUbicacion, eleccionEfectiva, Eleccion, ELEGIDA_POR_LABEL,
+  GrupoRepetido, resolverRepetidas, RESULTADO_CAMBIO_LABEL, UbicacionExistente,
+} from '@/lib/ubicacionesDuplicadas';
 import { createImportErrorReport, formatImportErrorForCopy, ImportErrorReport } from '@/lib/importErrors';
 import {
   Upload,
@@ -20,10 +23,15 @@ import {
   AlertTriangle,
   MapPin,
   Copy,
+  Search,
+  Lock,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Progress } from '@/components/ui/progress';
 import { Badge } from '@/components/ui/badge';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import {
   Table,
   TableBody,
@@ -37,11 +45,16 @@ interface LocationWithStatus extends ParsedLocation {
   status: 'valid';
 }
 
-interface OmittedLocation {
+interface FilaImp {
   loc: ParsedLocation;
+  referencia: string;
   bodega: 'almacen' | 'planta';
-  motivo: 'base' | 'archivo';
+  location_name: string | null;
+  activo: boolean;
 }
+
+const bodegaLabel = (b: 'almacen' | 'planta') => (b === 'almacen' ? 'Almacén' : 'Planta');
+const GRUPOS_POR_PAGINA = 30;
 
 type MasterInfo = Map<string, { material_type: string; control: string | null }>;
 
@@ -50,21 +63,55 @@ interface LocationsImportProps {
   onClose: () => void;
 }
 
-type ImportState = 'idle' | 'parsing' | 'validating' | 'preview' | 'importing' | 'success' | 'error';
+type ImportState = 'idle' | 'parsing' | 'validating' | 'resolving' | 'preview' | 'importing' | 'success' | 'error';
 
 const LocationsImport: React.FC<LocationsImportProps> = ({ onSuccess, onClose }) => {
   const [state, setState] = useState<ImportState>('idle');
-  const [parsedData, setParsedData] = useState<LocationWithStatus[]>([]);
+  const [libres, setLibres] = useState<ParsedLocation[]>([]);
+  const [grupos, setGrupos] = useState<GrupoRepetido<FilaImp>[]>([]);
+  const [elecciones, setElecciones] = useState<Record<string, Eleccion>>({});
+  const [tocadas, setTocadas] = useState<Set<string>>(new Set());
+  const [busqueda, setBusqueda] = useState('');
+  const [visibles, setVisibles] = useState(GRUPOS_POR_PAGINA);
   const [bodegaAdmins, setBodegaAdmins] = useState<{ almacen?: string; planta?: string }>({});
   const [errorReport, setErrorReport] = useState<ImportErrorReport | null>(null);
   const [fileName, setFileName] = useState('');
   const [warnings, setWarnings] = useState<string[]>([]);
-  const [omitted, setOmitted] = useState<OmittedLocation[]>([]);
   const [progress, setProgress] = useState(0);
   const [importStats, setImportStats] = useState({ created: 0, updated: 0, skipped: 0 });
   const { toast } = useToast();
   
   const { inventoryId } = useInventory();
+
+  const resolucion = useMemo(() => resolverRepetidas(grupos, elecciones, tocadas), [grupos, elecciones, tocadas]);
+  const parsedData = useMemo(
+    () => [...libres, ...resolucion.insertar.map(f => f.loc)].sort((a, b) => a.rowNumber - b.rowNumber),
+    [libres, resolucion],
+  );
+  const cambios = resolucion.cambios;
+  const descartadas = cambios.filter(c => c.resultado === 'descartada').length;
+  const gruposFiltrados = useMemo(() => {
+    const q = busqueda.trim().toLowerCase();
+    return q ? grupos.filter(g => g.referencia.toLowerCase().includes(q)) : grupos;
+  }, [grupos, busqueda]);
+
+  const elegir = (clave: string, eleccion: Eleccion) => {
+    setElecciones(prev => ({ ...prev, [clave]: eleccion }));
+    setTocadas(prev => new Set(prev).add(clave));
+  };
+
+  // Atajos: aplican a todos los grupos que se pueden cambiar (los que tienen conteos quedan fijos).
+  const elegirEnTodas = (cual: 'primera' | 'ultima') => {
+    const next: Record<string, Eleccion> = {};
+    const marcadas = new Set<string>();
+    for (const g of grupos) {
+      if (g.bloqueado) continue;
+      next[g.clave] = cual === 'primera' ? (g.existente ? 'existente' : 0) : g.filas.length - 1;
+      marcadas.add(g.clave);
+    }
+    setElecciones(next);
+    setTocadas(marcadas);
+  };
 
   const resolveBodegaAdmins = async (locations: ParsedLocation[]): Promise<{ almacen?: string; planta?: string }> => {
     const needsAlmacen = locations.some(l => l.bodega === 'almacen');
@@ -132,45 +179,94 @@ const LocationsImport: React.FC<LocationsImportProps> = ({ onSuccess, onClose })
     }
   };
 
-  // Claves (referencia + bodega + bodega física) de las ubicaciones activas que ya existen
-  const fetchExistingKeys = async (refs: string[], admins: { almacen?: string; planta?: string }): Promise<Set<string>> => {
-    const keys = new Set<string>();
+  // Ubicación activa que ya existe por cada clave (referencia + bodega + bodega física) del archivo,
+  // con sus datos y si ya tiene conteos o validación.
+  const fetchExisting = async (
+    refs: string[], claves: Set<string>, admins: { almacen?: string; planta?: string },
+  ): Promise<Map<string, UbicacionExistente>> => {
+    const found = new Map<string, UbicacionExistente & { ids: string[] }>();
     const batchSize = 100;
     for (let i = 0; i < refs.length; i += batchSize) {
       const batch = refs.slice(i, i + batchSize);
       for (let from = 0; ; from += 1000) {
         const { data, error } = await supabase
           .from('locations')
-          .select('id, master_reference, location_name, assigned_admin_id')
+          .select('id, master_reference, location_name, assigned_admin_id, punto_referencia, location_detail, subcategoria, metodo_conteo, observaciones, validated_at_round, created_at')
           .eq('inventory_id', inventoryId!)
           .eq('activo', true)
           .in('master_reference', batch)
+          .order('created_at')
           .order('id')
           .range(from, from + 999);
         if (error) throw error;
         for (const row of data ?? []) {
           const bodega = row.assigned_admin_id === admins.almacen ? 'almacen' : row.assigned_admin_id === admins.planta ? 'planta' : null;
           const key = bodega ? claveUbicacion(row.master_reference, bodega, row.location_name) : null;
-          if (key) keys.add(key);
+          if (!key || !claves.has(key)) continue;
+          const prev = found.get(key);
+          if (prev) {
+            prev.ids.push(row.id);
+            if (row.validated_at_round != null) prev.tieneConteos = true;
+          } else {
+            found.set(key, {
+              id: row.id,
+              ids: [row.id],
+              punto_referencia: row.punto_referencia,
+              location_detail: row.location_detail,
+              subcategoria: row.subcategoria,
+              metodo_conteo: row.metodo_conteo,
+              observaciones: row.observaciones,
+              tieneConteos: row.validated_at_round != null,
+            });
+          }
         }
         if ((data?.length ?? 0) < 1000) break;
       }
     }
-    return keys;
+
+    const porId = new Map<string, UbicacionExistente>();
+    found.forEach(e => e.ids.forEach(id => porId.set(id, e)));
+    const ids = [...porId.keys()];
+    for (let i = 0; i < ids.length; i += batchSize) {
+      const batch = ids.slice(i, i + batchSize);
+      for (let from = 0; ; from += 1000) {
+        const { data, error } = await supabase
+          .from('inventory_counts')
+          .select('id, location_id')
+          .in('location_id', batch)
+          .order('id')
+          .range(from, from + 999);
+        if (error) throw error;
+        for (const row of data ?? []) {
+          const e = row.location_id ? porId.get(row.location_id) : undefined;
+          if (e) e.tieneConteos = true;
+        }
+        if ((data?.length ?? 0) < 1000) break;
+      }
+    }
+    return new Map([...found].map(([k, { ids: _ids, ...e }]) => [k, e]));
   };
 
-  const downloadOmitted = () => {
-    const rows = omitted.map(o => ({
-      Fila: o.loc.rowNumber,
-      Referencia: o.loc.master_reference,
-      Bodega: o.bodega === 'almacen' ? 'Almacén' : 'Planta',
-      Ubicación: o.loc.location_name ?? '',
-      'Punto Referencia': o.loc.punto_referencia ?? '',
-      Motivo: o.motivo === 'base' ? 'Ya existe en el inventario' : 'Repetida dentro del archivo',
-    }));
+  const downloadCambios = () => {
+    const rows = cambios.map(c => {
+      const d = c.fila ? c.fila.loc : c.grupo.existente!;
+      return {
+        Fila: c.fila ? c.fila.loc.rowNumber : 'Inventario',
+        Referencia: c.grupo.referencia,
+        Bodega: bodegaLabel(c.grupo.bodega),
+        Ubicación: c.grupo.location_name,
+        'Punto Referencia': d.punto_referencia ?? '',
+        'Ubicación Detallada': d.location_detail ?? '',
+        Subcategoría: d.subcategoria ?? '',
+        'Método Conteo': d.metodo_conteo ?? '',
+        Observaciones: d.observaciones ?? '',
+        Resultado: RESULTADO_CAMBIO_LABEL[c.resultado],
+        'Elegida por': ELEGIDA_POR_LABEL[c.elegidaPor],
+      };
+    });
     const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(rows), 'Omitidas');
-    XLSX.writeFile(wb, 'Ubicaciones_omitidas_por_duplicadas.xlsx');
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(rows), 'Cambios');
+    XLSX.writeFile(wb, 'Ubicaciones_lista_de_cambios.xlsx');
   };
 
   const handleFileSelect = useCallback(async (file: File) => {
@@ -187,7 +283,12 @@ const LocationsImport: React.FC<LocationsImportProps> = ({ onSuccess, onClose })
     setFileName(file.name);
     setErrorReport(null);
     setWarnings([]);
-    setOmitted([]);
+    setLibres([]);
+    setGrupos([]);
+    setElecciones({});
+    setTocadas(new Set());
+    setBusqueda('');
+    setVisibles(GRUPOS_POR_PAGINA);
 
     try {
       const result = await parseLocationsExcel(file);
@@ -247,34 +348,31 @@ const LocationsImport: React.FC<LocationsImportProps> = ({ onSuccess, onClose })
         return;
       }
 
-      // Una referencia solo puede estar una vez por bodega física: se omiten las filas
-      // que ya existen en el inventario y las repetidas dentro del archivo.
-      let nuevas: ParsedLocation[] = result.data;
+      // Una referencia solo puede estar una vez por bodega física: cuando viene repetida
+      // (en el archivo o contra el inventario) el usuario elige cuál queda como ubicación final.
       try {
-        const existing = await fetchExistingKeys([...new Set(result.data.map(l => l.master_reference))], admins);
-        const filas = result.data.map(loc => ({
+        const filas: FilaImp[] = result.data.map(loc => ({
           loc,
           referencia: loc.master_reference,
           bodega: bodegaEfectiva(loc.bodega, masterInfo.get(loc.master_reference)),
           location_name: loc.location_name,
           activo: loc.activo,
         }));
-        const separadas = separarDuplicadas(filas, existing);
-        nuevas = separadas.nuevas.map(f => f.loc);
-        setOmitted(separadas.omitidas.map(o => ({ loc: o.fila.loc, bodega: o.fila.bodega, motivo: o.motivo })));
+        const claves = new Set<string>();
+        for (const f of filas) {
+          const clave = f.activo ? claveUbicacion(f.referencia, f.bodega, f.location_name) : null;
+          if (clave) claves.add(clave);
+        }
+        const existing = await fetchExisting([...new Set(result.data.map(l => l.master_reference))], claves, admins);
+        const agrupadas = agruparRepetidas(filas, existing);
+        setLibres(agrupadas.libres.map(f => f.loc));
+        setGrupos(agrupadas.grupos);
+        setState(agrupadas.grupos.length > 0 ? 'resolving' : 'preview');
       } catch (dupError) {
         setErrorReport(createImportErrorReport(dupError, { stage: 'duplicados', fileName: file.name }));
         setState('error');
         return;
       }
-
-      const dataWithStatus: LocationWithStatus[] = nuevas.map(loc => ({
-        ...loc,
-        status: 'valid' as const,
-      }));
-
-      setParsedData(dataWithStatus);
-      setState('preview');
     } catch (error) {
       console.error('Error processing file:', error);
       setErrorReport(createImportErrorReport(error, { stage: 'archivo', fileName: file.name }));
@@ -303,31 +401,69 @@ const LocationsImport: React.FC<LocationsImportProps> = ({ onSuccess, onClose })
     setProgress(0);
 
     const toCreate = parsedData;
-    const total = toCreate.length;
+    const toUpdate = resolucion.actualizar;
+    const total = toCreate.length + toUpdate.length;
 
     if (total === 0) {
       setErrorReport(createImportErrorReport(null, {
         stage: 'duplicados',
         fileName,
         title: 'No hay ubicaciones nuevas para importar',
-        summary: omitted.length > 0
-          ? `Las ${omitted.length} filas del archivo ya existen o están repetidas.`
+        summary: cambios.length > 0
+          ? 'Todas las filas del archivo ya existen en el inventario o quedaron descartadas, y se eligió conservar las ubicaciones existentes.'
           : 'La plantilla no contiene ubicaciones válidas para importar.',
-        action: omitted.length > 0
-          ? 'Descarga la lista de omitidas para revisarlas o vuelve al conteo en las ubicaciones existentes.'
+        action: cambios.length > 0
+          ? 'Descarga la lista de cambios para revisarlas o vuelve a cargar el archivo y elige otra ubicación final.'
           : 'Revisa la plantilla y vuelve a seleccionarla.',
-        items: omitted.map(o => `Fila ${o.loc.rowNumber} · ${o.loc.master_reference} · ${o.bodega === 'almacen' ? 'Almacén' : 'Planta'} · ${o.loc.location_name || 'sin ubicación'} — ${o.motivo === 'base' ? 'ya existe' : 'repetida en el archivo'}`),
+        items: cambios.filter(c => c.fila).map(c => `Fila ${c.fila!.loc.rowNumber} · ${c.grupo.referencia} · ${bodegaLabel(c.grupo.bodega)} · ${c.grupo.location_name} — ${RESULTADO_CAMBIO_LABEL[c.resultado].toLowerCase()}`),
       }));
       setState('error');
       return;
     }
 
-    let processed = 0;
+    // Primero se actualizan las ubicaciones existentes elegidas para reemplazo.
+    let updated = 0;
+    for (const u of toUpdate) {
+      const loc = u.fila.loc;
+      const { error } = await supabase.rpc('actualizar_ubicacion_desde_importacion', {
+        _location_id: u.existente.id,
+        _datos: {
+          punto_referencia: loc.punto_referencia,
+          location_detail: loc.location_detail,
+          subcategoria: loc.subcategoria,
+          metodo_conteo: loc.metodo_conteo,
+          observaciones: loc.observaciones,
+          terminado: loc.terminado,
+          archivo: fileName,
+          fila: loc.rowNumber,
+        },
+      });
+      if (error) {
+        console.error('Error updating existing location:', error);
+        const base = createImportErrorReport(error, {
+          stage: 'guardado',
+          fileName,
+          rows: [{ rowNumber: loc.rowNumber, reference: loc.master_reference, bodega: bodegaLabel(u.grupo.bodega), location: loc.location_name }],
+        });
+        setErrorReport({
+          ...base,
+          title: 'No se pudo actualizar una ubicación que ya existe',
+          summary: `${base.summary} Antes del error se actualizaron ${updated} ubicaciones existentes y no se creó ninguna nueva.`,
+        });
+        setState('error');
+        if (updated > 0) onSuccess();
+        return;
+      }
+      updated += 1;
+      setProgress(Math.round((updated / total) * 100));
+    }
+
+    let processed = updated;
     let created = 0;
-    let failedBatch: LocationWithStatus[] = [];
+    let failedBatch: ParsedLocation[] = [];
     let failedBatchNumber = 0;
     const insertBatchSize = 500;
-    const totalBatches = Math.ceil(total / insertBatchSize);
+    const totalBatches = Math.ceil(toCreate.length / insertBatchSize);
 
     try {
       for (let i = 0; i < toCreate.length; i += insertBatchSize) {
@@ -375,14 +511,16 @@ const LocationsImport: React.FC<LocationsImportProps> = ({ onSuccess, onClose })
       return;
     }
 
-    setImportStats({ created, updated: 0, skipped: omitted.length });
+    setImportStats({ created, updated, skipped: descartadas });
     setState('success');
 
     toast({
       title: 'Importación exitosa',
-      description: omitted.length > 0
-        ? `${created} ubicaciones importadas · ${omitted.length} omitidas por duplicadas`
-        : `${created} ubicaciones importadas`,
+      description: [
+        `${created} ubicaciones importadas`,
+        updated > 0 ? `${updated} actualizadas` : '',
+        grupos.length > 0 ? (grupos.length === 1 ? '1 repetida resuelta' : `${grupos.length} repetidas resueltas`) : '',
+      ].filter(Boolean).join(' · '),
     });
 
     onSuccess();
@@ -390,11 +528,15 @@ const LocationsImport: React.FC<LocationsImportProps> = ({ onSuccess, onClose })
 
   const resetState = () => {
     setState('idle');
-    setParsedData([]);
+    setLibres([]);
+    setGrupos([]);
+    setElecciones({});
+    setTocadas(new Set());
+    setBusqueda('');
+    setVisibles(GRUPOS_POR_PAGINA);
     setErrorReport(null);
     setFileName('');
     setWarnings([]);
-    setOmitted([]);
     setProgress(0);
   };
 
@@ -526,16 +668,127 @@ const LocationsImport: React.FC<LocationsImportProps> = ({ onSuccess, onClose })
               </div>
             </div>
           </div>
-          {omitted.length > 0 && (
-            <Button variant="outline" onClick={downloadOmitted} className="w-full">
+          {cambios.length > 0 && (
+            <Button variant="outline" onClick={downloadCambios} className="w-full">
               <Download className="w-4 h-4 mr-2" />
-              Descargar lista de omitidas
+              Descargar lista de cambios
             </Button>
           )}
           <Button variant="outline" onClick={resetState} className="w-full">
             Intentar de nuevo
           </Button>
         </div>
+      )}
+
+      {/* Estado: Referencias repetidas */}
+      {state === 'resolving' && (
+        <>
+          <div className="space-y-1">
+            <p className="font-medium text-foreground">Referencias repetidas</p>
+            <p className="text-sm text-muted-foreground">
+              Una referencia solo puede estar una vez por bodega física. Elige en cada una cuál queda como ubicación final;
+              si no cambias nada, queda la primera.
+            </p>
+          </div>
+
+          <div className="flex gap-2 flex-wrap items-center">
+            <Badge variant="outline" className="bg-yellow-500/10 text-yellow-600 border-yellow-500/30">
+              {grupos.length} {grupos.length === 1 ? 'grupo repetido' : 'grupos repetidos'} · {tocadas.size} ya revisados
+            </Badge>
+            <Button type="button" variant="outline" size="sm" onClick={() => elegirEnTodas('primera')}>
+              Usar la primera en todas
+            </Button>
+            <Button type="button" variant="outline" size="sm" onClick={() => elegirEnTodas('ultima')}>
+              Usar la última en todas
+            </Button>
+          </div>
+
+          <div className="relative">
+            <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              value={busqueda}
+              onChange={e => { setBusqueda(e.target.value); setVisibles(GRUPOS_POR_PAGINA); }}
+              placeholder="Buscar referencia"
+              aria-label="Buscar referencia repetida"
+              className="pl-9"
+            />
+          </div>
+
+          <div className="max-h-[45vh] overflow-y-auto space-y-3 pr-1">
+            {gruposFiltrados.length === 0 && (
+              <p className="text-sm text-muted-foreground text-center py-4">No se encontraron referencias repetidas con esa búsqueda.</p>
+            )}
+            {gruposFiltrados.slice(0, visibles).map(g => {
+              const actual = eleccionEfectiva(g, elecciones[g.clave]);
+              const opciones: Array<{ value: string; titulo: string; d: Pick<UbicacionExistente, 'punto_referencia' | 'location_detail' | 'subcategoria' | 'metodo_conteo' | 'observaciones'> }> = [
+                ...(g.existente ? [{ value: 'existente', titulo: 'Ya está en el inventario', d: g.existente }] : []),
+                ...g.filas.map((f, i) => ({ value: String(i), titulo: `Fila ${f.loc.rowNumber} del archivo`, d: f.loc })),
+              ];
+              return (
+                <div key={g.clave} className="border rounded-lg p-3 space-y-2" data-testid={`grupo-${g.clave}`}>
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className="font-medium text-foreground break-all">{g.referencia}</span>
+                    <Badge variant="outline">{bodegaLabel(g.bodega)}</Badge>
+                    <Badge variant="outline">{g.location_name}</Badge>
+                    {tocadas.has(g.clave) && !g.bloqueado && <Badge variant="secondary">Revisada</Badge>}
+                  </div>
+                  {g.bloqueado && (
+                    <p className="text-xs text-muted-foreground flex items-center gap-1">
+                      <Lock className="w-3 h-3" />
+                      La ubicación del inventario ya tiene conteos; no se puede cambiar y queda como ubicación final.
+                    </p>
+                  )}
+                  <RadioGroup
+                    value={String(actual)}
+                    onValueChange={v => elegir(g.clave, v === 'existente' ? 'existente' : Number(v))}
+                    disabled={g.bloqueado}
+                    className="gap-2"
+                  >
+                    {opciones.map(o => {
+                      const id = `${g.clave}-${o.value}`;
+                      const elegida = String(actual) === o.value;
+                      return (
+                        <div
+                          key={o.value}
+                          className={`flex items-start gap-3 rounded-md border p-2 ${elegida ? 'border-primary bg-primary/5' : 'border-border'}`}
+                        >
+                          <RadioGroupItem value={o.value} id={id} className="mt-1" />
+                          <Label htmlFor={id} className="flex-1 cursor-pointer font-normal space-y-1">
+                            <span className="flex items-center gap-2 flex-wrap">
+                              <span className="font-medium text-foreground">{o.titulo}</span>
+                              {elegida && <Badge className="bg-primary">Ubicación final</Badge>}
+                            </span>
+                            <span className="block text-xs text-muted-foreground">
+                              Punto: <span className="text-foreground">{o.d.punto_referencia || '—'}</span>
+                              {' · '}Detalle: <span className="text-foreground">{o.d.location_detail || '—'}</span>
+                              {' · '}Subcategoría: <span className="text-foreground">{o.d.subcategoria || '—'}</span>
+                              {' · '}Método: <span className="text-foreground">{o.d.metodo_conteo || '—'}</span>
+                              {o.d.observaciones ? <>{' · '}Obs.: <span className="text-foreground">{o.d.observaciones}</span></> : null}
+                            </span>
+                          </Label>
+                        </div>
+                      );
+                    })}
+                  </RadioGroup>
+                </div>
+              );
+            })}
+            {gruposFiltrados.length > visibles && (
+              <Button type="button" variant="outline" size="sm" className="w-full" onClick={() => setVisibles(v => v + GRUPOS_POR_PAGINA)}>
+                Mostrar más ({gruposFiltrados.length - visibles} restantes)
+              </Button>
+            )}
+          </div>
+
+          <div className="flex gap-3 justify-end">
+            <Button variant="outline" onClick={resetState}>
+              Cancelar
+            </Button>
+            <Button onClick={() => setState('preview')}>
+              Continuar
+            </Button>
+          </div>
+        </>
       )}
 
       {/* Estado: Preview */}
@@ -568,33 +821,33 @@ const LocationsImport: React.FC<LocationsImportProps> = ({ onSuccess, onClose })
             <Badge variant="outline" className="bg-green-500/10 text-green-500 border-green-500/30">
               {validCount} ubicaciones a importar
             </Badge>
-            {omitted.length > 0 && (
+            {resolucion.actualizar.length > 0 && (
+              <Badge variant="outline" className="bg-blue-500/10 text-blue-600 border-blue-500/30">
+                {resolucion.actualizar.length} existentes a actualizar
+              </Badge>
+            )}
+            {grupos.length > 0 && (
               <Badge variant="outline" className="bg-yellow-500/10 text-yellow-600 border-yellow-500/30">
-                {omitted.length} omitidas por duplicadas
+                {grupos.length === 1 ? '1 repetida resuelta' : `${grupos.length} repetidas resueltas`}
               </Badge>
             )}
           </div>
 
-          {omitted.length > 0 && (
+          {grupos.length > 0 && (
             <div className="bg-yellow-500/10 border border-yellow-500/30 rounded-lg p-3 text-sm space-y-2">
               <p className="font-medium text-foreground">
-                Estas filas no se importan: la referencia ya está en esa bodega física
-                ({omitted.filter(o => o.motivo === 'base').length} ya existen en el inventario,
-                {' '}{omitted.filter(o => o.motivo === 'archivo').length} repetidas dentro del archivo).
+                {grupos.length === 1 ? '1 referencia venía repetida' : `${grupos.length} referencias venían repetidas`} en la misma bodega física: {descartadas === 1 ? '1 fila queda descartada' : `${descartadas} filas quedan descartadas`}
+                {resolucion.actualizar.length > 0 ? ` y ${resolucion.actualizar.length} ubicaciones del inventario se actualizan con los datos del archivo` : ''}.
               </p>
-              <ul className="max-h-28 overflow-y-auto text-muted-foreground space-y-0.5">
-                {omitted.slice(0, 30).map((o, i) => (
-                  <li key={i}>
-                    Fila {o.loc.rowNumber}: {o.loc.master_reference} · {o.bodega === 'almacen' ? 'Almacén' : 'Planta'} · {o.loc.location_name}
-                    {' — '}{o.motivo === 'base' ? 'ya existe' : 'repetida en el archivo'}
-                  </li>
-                ))}
-                {omitted.length > 30 && <li>... y {omitted.length - 30} más</li>}
-              </ul>
-              <Button variant="outline" size="sm" onClick={downloadOmitted}>
-                <Download className="w-4 h-4 mr-2" />
-                Descargar lista de omitidas
-              </Button>
+              <div className="flex gap-2 flex-wrap">
+                <Button variant="outline" size="sm" onClick={() => setState('resolving')}>
+                  Revisar repetidas
+                </Button>
+                <Button variant="outline" size="sm" onClick={downloadCambios}>
+                  <Download className="w-4 h-4 mr-2" />
+                  Descargar lista de cambios
+                </Button>
+              </div>
             </div>
           )}
 
@@ -638,9 +891,11 @@ const LocationsImport: React.FC<LocationsImportProps> = ({ onSuccess, onClose })
             <Button variant="outline" onClick={resetState}>
               Cancelar
             </Button>
-            <Button onClick={handleImport} disabled={validCount === 0}>
+            <Button onClick={handleImport} disabled={validCount + resolucion.actualizar.length === 0}>
               <MapPin className="w-4 h-4 mr-2" />
-              Importar {validCount} ubicaciones
+              {validCount > 0 || resolucion.actualizar.length === 0
+                ? `Importar ${validCount} ubicaciones`
+                : `Actualizar ${resolucion.actualizar.length} ubicaciones`}
             </Button>
           </div>
         </>
@@ -677,16 +932,24 @@ const LocationsImport: React.FC<LocationsImportProps> = ({ onSuccess, onClose })
                   {importStats.updated} actualizadas
                 </Badge>
               )}
-              {importStats.skipped > 0 && (
+              {grupos.length > 0 && (
                 <Badge variant="outline">
-                  {importStats.skipped} omitidas por duplicadas
+                  {grupos.length === 1 ? '1 repetida resuelta' : `${grupos.length} repetidas resueltas`}
                 </Badge>
               )}
             </div>
           </div>
-          <Button onClick={onClose}>
-            Cerrar
-          </Button>
+          <div className="flex gap-3 justify-center flex-wrap">
+            {cambios.length > 0 && (
+              <Button variant="outline" onClick={downloadCambios}>
+                <Download className="w-4 h-4 mr-2" />
+                Descargar lista de cambios
+              </Button>
+            )}
+            <Button onClick={onClose}>
+              Cerrar
+            </Button>
+          </div>
         </div>
       )}
     </div>

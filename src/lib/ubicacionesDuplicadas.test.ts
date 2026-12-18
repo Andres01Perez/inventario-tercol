@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'bun:test';
 import {
   bodegaEfectiva, claveUbicacion, DupGrupo, DupUbicacion, evaluarGrupo, normalizeLocationName, separarDuplicadas,
+  agruparRepetidas, resolverRepetidas, UbicacionExistente,
 } from './ubicacionesDuplicadas';
 
 const ubic = (o: Partial<DupUbicacion>): DupUbicacion => ({
@@ -99,5 +100,72 @@ describe('importación', () => {
     expect(omitidas).toHaveLength(1);
     expect(omitidas[0].fila.rowNumber).toBe(3);
     expect(omitidas[0].motivo).toBe('archivo');
+  });
+});
+
+describe('importación: elegir la ubicación final de las repetidas', () => {
+  const fila = (rowNumber: number, referencia: string, location_name: string, punto: string, bodega: 'planta' | 'almacen' = 'planta', activo = true) =>
+    ({ rowNumber, referencia, bodega, location_name, activo, punto });
+  const plantilla = [
+    fila(2, 'AL182', 'BODEGA 3', 'A'),
+    fila(3, 'AL182', 'BODEGA 3', 'B'),
+    fila(4, 'AL914', 'BODEGA 4', 'C', 'planta', false),
+    fila(5, 'AL182', 'BODEGA 1', 'D', 'almacen'),
+  ];
+  const existente = (tieneConteos: boolean): UbicacionExistente => ({
+    id: 'loc-1', punto_referencia: 'V', location_detail: null, subcategoria: null, metodo_conteo: null, observaciones: null, tieneConteos,
+  });
+  const clave = claveUbicacion('AL182', 'planta', 'Bodega 3')!;
+
+  it('sin tocar nada gana la primera fila, igual que antes', () => {
+    const { libres, grupos } = agruparRepetidas(plantilla, new Map());
+    expect(libres.map(f => f.rowNumber)).toEqual([4, 5]);
+    expect(grupos).toHaveLength(1);
+    const r = resolverRepetidas(grupos);
+    expect(r.insertar.map(f => f.rowNumber)).toEqual([2]);
+    expect(r.actualizar).toHaveLength(0);
+    expect(r.cambios.map(c => [c.fila?.rowNumber, c.resultado, c.elegidaPor])).toEqual([
+      [2, 'final', 'auto_primera'], [3, 'descartada', 'auto_primera'],
+    ]);
+  });
+
+  it('el usuario puede elegir otra fila del archivo como ubicación final', () => {
+    const { grupos } = agruparRepetidas(plantilla, new Map());
+    const r = resolverRepetidas(grupos, { [clave]: 1 }, new Set([clave]));
+    expect(r.insertar.map(f => f.rowNumber)).toEqual([3]);
+    expect(r.cambios.filter(c => c.resultado === 'final')).toHaveLength(1);
+    expect(r.cambios.every(c => c.elegidaPor === 'usuario')).toBe(true);
+  });
+
+  it('una ubicación del inventario con conteos queda fija aunque se elija otra', () => {
+    const { grupos } = agruparRepetidas(plantilla, new Map([[clave, existente(true)]]));
+    expect(grupos[0].bloqueado).toBe(true);
+    const r = resolverRepetidas(grupos, { [clave]: 1 }, new Set([clave]));
+    expect(r.insertar).toHaveLength(0);
+    expect(r.actualizar).toHaveLength(0);
+    expect(r.cambios.map(c => [c.fila?.rowNumber ?? 'inv', c.resultado, c.elegidaPor])).toEqual([
+      ['inv', 'final', 'auto_conteos'], [2, 'descartada', 'auto_conteos'], [3, 'descartada', 'auto_conteos'],
+    ]);
+  });
+
+  it('una ubicación del inventario sin conteos se conserva por defecto y se actualiza si se elige la fila del archivo', () => {
+    const { grupos } = agruparRepetidas(plantilla, new Map([[clave, existente(false)]]));
+    const porDefecto = resolverRepetidas(grupos);
+    expect(porDefecto.insertar).toHaveLength(0);
+    expect(porDefecto.actualizar).toHaveLength(0);
+    expect(porDefecto.cambios[0].resultado).toBe('final');
+
+    const r = resolverRepetidas(grupos, { [clave]: 0 }, new Set([clave]));
+    expect(r.insertar).toHaveLength(0);
+    expect(r.actualizar.map(a => [a.existente.id, a.fila.rowNumber])).toEqual([['loc-1', 2]]);
+    expect(r.cambios.map(c => [c.fila?.rowNumber ?? 'inv', c.resultado])).toEqual([
+      ['inv', 'actualizada'], [2, 'final'], [3, 'descartada'],
+    ]);
+  });
+
+  it('una sola fila que ya existe en el inventario también pide decisión', () => {
+    const { libres, grupos } = agruparRepetidas([fila(2, 'AL182', 'bodega 3', 'A')], new Map([[clave, existente(false)]]));
+    expect(libres).toHaveLength(0);
+    expect(grupos).toHaveLength(1);
   });
 });

@@ -1292,6 +1292,10 @@ export type Database = {
           referencia: string
         }[]
       }
+      actualizar_ubicacion_desde_importacion: {
+        Args: { _datos: Json; _location_id: string }
+        Returns: Json
+      }
       admin_can_access_reference:
         | { Args: { _reference: string; _user_id: string }; Returns: boolean }
         | {
