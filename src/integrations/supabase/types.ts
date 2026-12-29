@@ -779,6 +779,329 @@ export type Database = {
         }
         Relationships: []
       }
+      prov_asignaciones: {
+        Row: {
+          created_at: string
+          id: string
+          proveedor_id: string
+          supervisor_id: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          proveedor_id: string
+          supervisor_id: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          proveedor_id?: string
+          supervisor_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "prov_asignaciones_proveedor_id_fkey"
+            columns: ["proveedor_id"]
+            isOneToOne: false
+            referencedRelation: "proveedores"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "prov_asignaciones_supervisor_id_fkey"
+            columns: ["supervisor_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      prov_conteos: {
+        Row: {
+          cantidad: number
+          created_at: string
+          id: string
+          observacion: string | null
+          prov_inventario_id: string
+          registrado_por: string | null
+          ronda: number
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          cantidad: number
+          created_at?: string
+          id?: string
+          observacion?: string | null
+          prov_inventario_id: string
+          registrado_por?: string | null
+          ronda: number
+          updated_at?: string
+        }
+        Update: {
+          cantidad?: number
+          created_at?: string
+          id?: string
+          observacion?: string | null
+          prov_inventario_id?: string
+          registrado_por?: string | null
+          ronda?: number
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "prov_conteos_prov_inventario_id_fkey"
+            columns: ["prov_inventario_id"]
+            isOneToOne: false
+            referencedRelation: "prov_inventario"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      prov_excluidos: {
+        Row: {
+          created_at: string
+          nombre: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          nombre: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          nombre?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      prov_inventario: {
+        Row: {
+          audit_round: number
+          created_at: string
+          erp_disponible: number
+          erp_reservada: number
+          erp_total: number | null
+          factor_um: number
+          fecha_corte_erp: string | null
+          id: string
+          inventory_id: string
+          material_type: Database["public"]["Enums"]["material_type"]
+          origen: string
+          proveedor_id: string
+          referencia: string
+          status: string
+          um: string | null
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          audit_round?: number
+          created_at?: string
+          erp_disponible?: number
+          erp_reservada?: number
+          erp_total?: never
+          factor_um?: number
+          fecha_corte_erp?: string | null
+          id?: string
+          inventory_id: string
+          material_type: Database["public"]["Enums"]["material_type"]
+          origen?: string
+          proveedor_id: string
+          referencia: string
+          status?: string
+          um?: string | null
+          updated_at?: string
+        }
+        Update: {
+          audit_round?: number
+          created_at?: string
+          erp_disponible?: number
+          erp_reservada?: number
+          erp_total?: never
+          factor_um?: number
+          fecha_corte_erp?: string | null
+          id?: string
+          inventory_id?: string
+          material_type?: Database["public"]["Enums"]["material_type"]
+          origen?: string
+          proveedor_id?: string
+          referencia?: string
+          status?: string
+          um?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "prov_inventario_inventory_id_fkey"
+            columns: ["inventory_id"]
+            isOneToOne: false
+            referencedRelation: "inventories"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "prov_inventario_proveedor_id_fkey"
+            columns: ["proveedor_id"]
+            isOneToOne: false
+            referencedRelation: "proveedores"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      prov_sesiones: {
+        Row: {
+          archivo_soporte: string | null
+          creado_por: string | null
+          created_at: string
+          delegado_proveedor: string | null
+          delegado_tercol: string | null
+          fecha_corte: string
+          fecha_inventario: string | null
+          hora_fin: string | null
+          hora_inicio: string | null
+          id: string
+          inventory_id: string
+          proveedor_id: string
+          tipo_inventario: string | null
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          archivo_soporte?: string | null
+          creado_por?: string | null
+          created_at?: string
+          delegado_proveedor?: string | null
+          delegado_tercol?: string | null
+          fecha_corte: string
+          fecha_inventario?: string | null
+          hora_fin?: string | null
+          hora_inicio?: string | null
+          id?: string
+          inventory_id: string
+          proveedor_id: string
+          tipo_inventario?: string | null
+          updated_at?: string
+        }
+        Update: {
+          archivo_soporte?: string | null
+          creado_por?: string | null
+          created_at?: string
+          delegado_proveedor?: string | null
+          delegado_tercol?: string | null
+          fecha_corte?: string
+          fecha_inventario?: string | null
+          hora_fin?: string | null
+          hora_inicio?: string | null
+          id?: string
+          inventory_id?: string
+          proveedor_id?: string
+          tipo_inventario?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "prov_sesiones_inventory_id_fkey"
+            columns: ["inventory_id"]
+            isOneToOne: false
+            referencedRelation: "inventories"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "prov_sesiones_proveedor_id_fkey"
+            columns: ["proveedor_id"]
+            isOneToOne: false
+            referencedRelation: "proveedores"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      prov_validado: {
+        Row: {
+          cantidad: number
+          created_at: string
+          id: string
+          motivo: string
+          prov_inventario_id: string
+          ronda: number | null
+          soporte: string | null
+          soporte_archivo: string | null
+          updated_at: string
+          validado_por: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          cantidad: number
+          created_at?: string
+          id?: string
+          motivo: string
+          prov_inventario_id: string
+          ronda?: number | null
+          soporte?: string | null
+          soporte_archivo?: string | null
+          updated_at?: string
+          validado_por?: string | null
+        }
+        Update: {
+          cantidad?: number
+          created_at?: string
+          id?: string
+          motivo?: string
+          prov_inventario_id?: string
+          ronda?: number | null
+          soporte?: string | null
+          soporte_archivo?: string | null
+          updated_at?: string
+          validado_por?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "prov_validado_prov_inventario_id_fkey"
+            columns: ["prov_inventario_id"]
+            isOneToOne: true
+            referencedRelation: "prov_inventario"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      proveedores: {
+        Row: {
+          activo: boolean
+          alias: string[]
+          codigo_erp: string
+          created_at: string
+          id: string
+          nombre: string
+          tipo: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          activo?: boolean
+          alias?: string[]
+          codigo_erp: string
+          created_at?: string
+          id?: string
+          nombre: string
+          tipo?: string
+          updated_at?: string
+        }
+        Update: {
+          activo?: boolean
+          alias?: string[]
+          codigo_erp?: string
+          created_at?: string
+          id?: string
+          nombre?: string
+          tipo?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       pt_counts: {
         Row: {
           audit_round: number
@@ -1484,6 +1807,177 @@ export type Database = {
         Args: { _filas: Json; _inventory_id: string }
         Returns: Json
       }
+      prov__crear_referencia: {
+        Args: {
+          _descripcion: string
+          _familia: string
+          _inventory_id: string
+          _referencia: string
+          _uid: string
+        }
+        Returns: string
+      }
+      prov__estado: { Args: { _id: string }; Returns: Json }
+      prov__exigir_abierto: {
+        Args: { _inventory_id: string }
+        Returns: undefined
+      }
+      prov__log: {
+        Args: {
+          _accion: string
+          _new: Json
+          _old: Json
+          _ref: string
+          _ronda: number
+          _uid: string
+        }
+        Returns: undefined
+      }
+      prov__resolver_proveedor: {
+        Args: { _codigo: string; _nombre: string }
+        Returns: string
+      }
+      prov__validar: { Args: { _id: string; _uid: string }; Returns: Json }
+      prov_agregar_referencia: {
+        Args: {
+          _confirmar_nueva?: boolean
+          _descripcion?: string
+          _familia?: string
+          _inventory_id: string
+          _proveedor_id: string
+          _referencia: string
+          _um?: string
+        }
+        Returns: Json
+      }
+      prov_auditoria: {
+        Args: { _inventory_id: string }
+        Returns: {
+          audit_round: number
+          c1: number
+          c2: number
+          c3: number
+          codigo_erp: string
+          costo_u: number
+          descripcion: string
+          dif_und: number
+          dif_valor: number
+          erp_disponible: number
+          erp_reservada: number
+          erp_total: number
+          factor_um: number
+          fecha_corte_erp: string
+          id: string
+          material_type: string
+          motivo: string
+          observacion: string
+          origen: string
+          origen_ref: string
+          proveedor: string
+          proveedor_id: string
+          referencia: string
+          soporte: string
+          soporte_archivo: string
+          status: string
+          tipo_proveedor: string
+          um: string
+          validado: number
+          validado_ronda: number
+        }[]
+      }
+      prov_captura: {
+        Args: { _inventory_id: string; _proveedor_id: string }
+        Returns: {
+          audit_round: number
+          c1: number
+          c2: number
+          c3: number
+          descripcion: string
+          erp_total: number
+          factor_um: number
+          id: string
+          material_type: string
+          motivo: string
+          observacion: string
+          origen_ref: string
+          referencia: string
+          status: string
+          um: string
+          validado: number
+        }[]
+      }
+      prov_cerrar_forzado: {
+        Args: { _id: string; _motivo: string }
+        Returns: Json
+      }
+      prov_control_maestra: { Args: { _inventory_id: string }; Returns: Json }
+      prov_crear_referencia: {
+        Args: {
+          _confirmar_nueva?: boolean
+          _descripcion?: string
+          _familia: string
+          _inventory_id: string
+          _referencia: string
+        }
+        Returns: Json
+      }
+      prov_guardar_conteo: {
+        Args: {
+          _cantidad: number
+          _id: string
+          _observacion?: string
+          _ronda: number
+        }
+        Returns: Json
+      }
+      prov_guardar_sesion: {
+        Args: { _datos: Json; _inventory_id: string; _proveedor_id: string }
+        Returns: string
+      }
+      prov_historial: { Args: { _id: string }; Returns: Json }
+      prov_importar_conteos: {
+        Args: {
+          _alias?: Json
+          _filas: Json
+          _historica?: boolean
+          _inventory_id: string
+          _sesiones?: Json
+        }
+        Returns: Json
+      }
+      prov_importar_saldos: {
+        Args: { _fecha_corte: string; _filas: Json; _inventory_id: string }
+        Returns: Json
+      }
+      prov_norm: { Args: { _t: string }; Returns: string }
+      prov_previsualizar_conteos: {
+        Args: { _filas: Json; _inventory_id: string }
+        Returns: Json
+      }
+      prov_previsualizar_saldos: {
+        Args: { _filas: Json; _inventory_id: string }
+        Returns: Json
+      }
+      prov_puede_capturar: { Args: { _proveedor_id: string }; Returns: boolean }
+      prov_puede_capturar_ruta: { Args: { _name: string }; Returns: boolean }
+      prov_puede_ver: { Args: { _proveedor_id: string }; Returns: boolean }
+      prov_puede_ver_item: {
+        Args: { _prov_inventario_id: string }
+        Returns: boolean
+      }
+      prov_reabrir: { Args: { _id: string; _motivo: string }; Returns: Json }
+      prov_revalidar: { Args: { _id: string }; Returns: Json }
+      prov_validar_manual: {
+        Args: {
+          _cantidad: number
+          _id: string
+          _motivo: string
+          _soporte: string
+          _soporte_archivo?: string
+        }
+        Returns: Json
+      }
+      prov_ve_erp: { Args: { _proveedor_id: string }; Returns: boolean }
       pt_auto_close_c4: {
         Args: { _inv: string; _referencia: string; _user: string }
         Returns: Json
