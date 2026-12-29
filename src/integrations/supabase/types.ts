@@ -1982,6 +1982,7 @@ export type Database = {
         Args: { _decisiones: Json; _inventory_id: string }
         Returns: Json
       }
+      en_modo_ver_como: { Args: Record<PropertyKey, never>; Returns: boolean }
       erp__master_j: {
         Args: {
           m: Omit<
@@ -2507,6 +2508,15 @@ export type Database = {
           total_inv_inicial: number
           valor_ajustes_cierre: number
         }[]
+      }
+      ver_como_registrar: {
+        Args: {
+          _evento: string
+          _nota?: string
+          _rol: string
+          _usuario?: string
+        }
+        Returns: undefined
       }
     }
     Enums: {
