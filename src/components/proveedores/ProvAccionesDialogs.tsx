@@ -23,6 +23,7 @@ interface Evento {
 const ACCION_LABEL: Record<string, string> = {
   prov_conteo: 'Conteo guardado', prov_revalidar: 'Re-validación', prov_reabrir: 'Reapertura', prov_validar_manual: 'Validación manual',
   prov_cerrar_forzado: 'Cierre forzado', prov_agregar_referencia: 'Referencia agregada',
+  prov_import_cambia_conteo: 'Conteo reemplazado por importación',
 };
 
 const resumenEstado = (e: Record<string, unknown> | null) => {
