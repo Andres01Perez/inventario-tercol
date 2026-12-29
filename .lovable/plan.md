@@ -7,7 +7,6 @@
 - El importador actual lee solo la primera hoja y toma "Bodega" como Almacén/Planta.
 - La actualización que existe para ubicaciones importadas rechaza todo cambio si hay conteos y borra detalle y observaciones si el archivo no los trae. No sirve tal cual para A3: hace falta una nueva.
 - El botón "Importar proveedores" de Auditoría Almacén sí tiene otro uso: alimenta la hoja PROVEEDORES de "Exportar A Montar". No lo cubren la Zona Proveedores ni Carga ERP.
-- "Gestionar Ubicaciones" y "Asignar Responsables" son dos pantallas separadas con la misma tabla; igual "Ubicaciones PT" y "Responsables PT".
 - El inventario cerrado tiene métodos en texto libre ("MANUAL x 1", "UNIDAD DE EMPAQUE x 50"). No se tocan; se muestran como están.
 
 ## Decisiones que tomé (dime si cambio alguna)
@@ -70,7 +69,7 @@ No cambia reglas de negocio ni permisos del servidor.
 ### B1. General
 - "Inventario TERCOL" en encabezado e inicio de sesión.
 - Subtítulo con el inventario abierto ("Prueba · Abierto") en lugar de "Todas las referencias".
-- Textos: "Saldos y costos de MP/PP", "Doble clic en una celda para editar", "Conteo 1/2" sin turno en el título.
+- Textos sin jerga: "Saldos y costos de MP/PP", "Doble clic en una celda para editar", "Conteo 1".
 - Panel de Diagnóstico fuera; solo superadmin dentro de un menú "⋯".
 - Indicadores vacíos: "—" y "Aún no hay ubicaciones cargadas" en lugar de 100% con 0/0.
 - Tablas anchas (Auditoría, Gestión de Ubicaciones, Saldos MP/PP): Referencia fija, selector "Columnas", y ocultas por defecto las columnas vacías en todo el inventario.
@@ -102,7 +101,6 @@ Administración  Usuarios
 - **Líder:** entra directo a su ronda activa con pendientes; encabezado con su bodega física y puntos; botones grandes; método y lío en cada fila; sin administración.
 - **Admin MP / PP:** indicador "Referencias sin ubicación"; tarjetas Ubicaciones y responsables, Impresión masiva, Gestión Operativa; ubicaciones ya filtradas a su bodega.
 - **Visualizador:** solo Dashboard y auditorías en lectura; ocultos Exportar A Montar, Importar, Validar, Ajustes de cierre, Mover de punto y toda acción que escriba.
-- **Superadmin:** menú B2.
 
 ### B6. Verificación
 - Todas las direcciones anteriores abren o redirigen; pruebas existentes (118) siguen pasando.
@@ -114,10 +112,5 @@ Administración  Usuarios
 - RPCs nuevas SECURITY DEFINER: `ubicaciones_importar_previsualizar(_inventory_id, _filas)` (estado por fila con `buscar_ubicacion_existente`, catálogo, Control de PP, líder heredable) y `ubicaciones_importar_aplicar` (transaccional, rol por hoja, inventario abierto, fija `app.mover_punto` solo cuando cambia el punto sin conteos, registra en `audit_logs`). No se modifican `validate_bucket`, `erp_bodega_ctl`, `locations_unicidad` ni `locations_pp_bodega`. `actualizar_ubicacion_desde_importacion` queda para el formato antiguo.
 - PT: se reutiliza el flujo de `PtLocationsImport` / `ptLocationsParser` sin borrado.
 - Cliente: `src/lib/ubicacionesTercol.ts` (lector puro de varias hojas, método, lío, estados) + pruebas; plantilla con `exceljs` (validaciones de lista) cargado bajo demanda; `src/lib/metodoConteo.ts` para el texto "POR LIOS ×50".
-- `LocationsImport.tsx` detecta el formato y delega; el antiguo queda intacto.
 - Parte B: `UnifiedDashboard.tsx` (grupos), pantalla con pestañas que envuelve `GestionUbicacion`, `GestionResponsables`, `UbicacionesPT`, `ResponsablesPT`; `Navigate` en las rutas viejas; componente común de selector de columnas y columna fija; `RoundSelectorCards` con conteos por ronda; redirección inicial del supervisor.
 - `AGENTS.md`: regla del importador de ubicaciones por RPC y del catálogo `puntos_conteo`.
-
-## Ideas opcionales (no incluidas)
-- Homologar los métodos en texto libre del inventario cerrado a la lista cerrada.
-- Catálogo de puntos por inventario en vez de global.
