@@ -130,7 +130,7 @@ const GestionOperativa: React.FC = () => {
                   <div>
                     <p className="font-semibold text-foreground">Conteo de Proveedores</p>
                     <p className="text-sm text-muted-foreground">
-                      {role === 'superadmin' ? `${provCount} proveedores activos` : `${provCount} ${provCount === 1 ? 'proveedor asignado' : 'proveedores asignados'}`}
+                      {role === 'superadmin' ? `${provCount} ${provCount === 1 ? 'proveedor activo' : 'proveedores activos'}` : `${provCount} ${provCount === 1 ? 'proveedor asignado' : 'proveedores asignados'}`}
                     </p>
                   </div>
                 </CardContent>

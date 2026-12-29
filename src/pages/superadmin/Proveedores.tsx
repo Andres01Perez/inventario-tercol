@@ -103,7 +103,7 @@ const Proveedores: React.FC = () => {
       <div className="space-y-6">
         <div className="flex flex-wrap items-center gap-2">
           <Input value={texto} onChange={(e) => setTexto(e.target.value)} placeholder="Buscar proveedor o código" className="w-64" aria-label="Buscar proveedor" />
-          <span className="text-sm text-muted-foreground">{visibles.length} proveedores</span>
+          <span className="text-sm text-muted-foreground">{visibles.length} {visibles.length === 1 ? 'proveedor' : 'proveedores'}</span>
           <Button type="button" className="ml-auto" onClick={() => setForm(VACIO)}><Plus className="h-4 w-4 mr-2" />Nuevo proveedor</Button>
         </div>
 
