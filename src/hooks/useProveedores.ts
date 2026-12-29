@@ -181,6 +181,16 @@ export async function fetchSesiones(inventoryId: string, proveedorId: string): P
   return (data ?? []) as ProvSesion[];
 }
 
+/** Última fecha de corte de sesión por proveedor en el inventario. */
+export async function fetchCortesDeSesion(inventoryId: string): Promise<Record<string, string>> {
+  const { data, error } = await db.from('prov_sesiones').select('proveedor_id, fecha_corte').eq('inventory_id', inventoryId)
+    .order('fecha_corte', { ascending: true });
+  fallar(error);
+  const m: Record<string, string> = {};
+  ((data ?? []) as { proveedor_id: string; fecha_corte: string }[]).forEach((s) => { m[s.proveedor_id] = s.fecha_corte; });
+  return m;
+}
+
 export async function fetchProvControl(inventoryId: string): Promise<ProvControl> {
   const { data, error } = await db.rpc('prov_control_maestra', { _inventory_id: inventoryId });
   fallar(error);

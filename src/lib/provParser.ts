@@ -1,6 +1,6 @@
 // Lectura de los archivos de la Zona Proveedores: saldos NAGO, plantilla de la empresa y archivo plano.
 import * as XLSX from 'xlsx';
-import { cierreHistorico, decidirValidacion, type ProvDecision } from './provValidacion';
+import { cierreHistorico, decidirValidacion, diasEntreCortes, DIAS_TOLERANCIA_CORTE, type ProvDecision } from './provValidacion';
 
 export const normTexto = (v: unknown) => String(v ?? '').trim().replace(/\s+/g, ' ').toUpperCase();
 const sinTildes = (v: unknown) => normTexto(v).normalize('NFD').replace(/[\u0300-\u036f]/g, '');
@@ -283,6 +283,13 @@ export interface ConteoHechos {
   status_actual: string | null;
   factor_registrado: number | null;
   tiene_conteos: boolean;
+  /** Conteos ya guardados de este proveedor + referencia en el inventario. */
+  c1_actual?: number | null;
+  c2_actual?: number | null;
+  c3_actual?: number | null;
+  validado_actual?: number | null;
+  /** Fecha de corte de los saldos NAGO del proveedor en este inventario; null si no se han cargado. */
+  fecha_saldos?: string | null;
 }
 
 export type Bloqueo = 'cantidad' | 'proveedor' | 'referencia' | 'duplicado' | 'factor';
@@ -298,6 +305,10 @@ export interface ConteoEvaluado {
   /** ERP total con el que se valida: el del archivo si lo trae; si no, el ya cargado. */
   erpTotal: number;
   decision: ProvDecision;
+  /** Ya estaba validada y el archivo trae otros conteos: exige confirmación. */
+  cambiaConteo: boolean;
+  /** Ya estaba validada con los mismos conteos: no se toca. */
+  sinCambios: boolean;
 }
 
 export interface OpcionesEvaluacion {
@@ -355,13 +366,39 @@ export function evaluarConteos(filas: ConteoFila[], hechos: ConteoHechos[], opci
     const ultimo = f.c3 ?? f.c2 ?? f.c1;
     if (ultimo === 0 && erpTotal > 0) advertencias.push(`Conteo en 0 con ERP de ${erpTotal}`);
     if (ultimo === null) advertencias.push('La fila no trae conteos');
-    if (h.status_actual === 'auditado' || h.status_actual === 'cerrado_forzado') {
-      advertencias.push('Ya estaba validada: se vuelve a validar con estos conteos');
+    const validada = h.status_actual === 'auditado' || h.status_actual === 'cerrado_forzado';
+    const pares: [string, number | null, number | null | undefined][] = [['C1', f.c1, h.c1_actual], ['C2', f.c2, h.c2_actual], ['C3', f.c3, h.c3_actual]];
+    const distintos = pares.filter(([, nuevo, actual]) => nuevo !== null && (actual === null || actual === undefined || Number(actual) !== nuevo));
+    const cambiaConteo = validada && distintos.length > 0;
+    const sinCambios = validada && !cambiaConteo;
+    if (cambiaConteo) {
+      advertencias.push(`Cambia conteo: ya estaba validada y el archivo trae ${distintos.map(([n, nuevo, actual]) => `${n} ${nuevo} (antes ${actual ?? 'sin conteo'})`).join(', ')}`);
+    } else if (sinCambios) {
+      advertencias.push('Ya estaba validada con estos mismos conteos: no cambia');
     }
 
-    const decision = (opciones.historica ? cierreHistorico : decidirValidacion)(f.c1, f.c2, f.c3, erpTotal, factor);
-    return { fila: f, hechos: h, bloqueos, advertencias, factor, umDistinta, erpTotal, decision };
+    const decision: ProvDecision = sinCambios
+      ? { status: h.status_actual as ProvDecision['status'], auditRound: 0, cantidad: h.validado_actual === null || h.validado_actual === undefined ? null : Number(h.validado_actual), ronda: null, motivo: null }
+      : (opciones.historica ? cierreHistorico : decidirValidacion)(f.c1, f.c2, f.c3, erpTotal, factor);
+    return { fila: f, hechos: h, bloqueos, advertencias, factor, umDistinta, erpTotal, decision, cambiaConteo, sinCambios };
   });
+}
+
+/** Avisos por proveedor que no bloquean: sin saldos NAGO en el inventario, o cortes separados por más de 7 días. */
+export function avisosPorProveedor(ev: ConteoEvaluado[]) {
+  const sinSaldos = new Map<string, string>();
+  const cortes = new Map<string, { proveedor: string; fechaSaldos: string; fechaSesion: string; dias: number }>();
+  ev.forEach((e) => {
+    const id = e.hechos.proveedor_id;
+    if (!id) return;
+    const nombre = e.hechos.proveedor_nombre ?? e.fila.proveedor;
+    if (!e.hechos.fecha_saldos) { sinSaldos.set(id, nombre); return; }
+    const dias = diasEntreCortes(e.hechos.fecha_saldos, e.fila.fechaCorte);
+    if (dias !== null && dias > DIAS_TOLERANCIA_CORTE) {
+      cortes.set(`${id}|${e.fila.fechaCorte}`, { proveedor: nombre, fechaSaldos: e.hechos.fecha_saldos, fechaSesion: e.fila.fechaCorte as string, dias });
+    }
+  });
+  return { sinSaldos: [...sinSaldos.values()].sort(), cortes: [...cortes.values()] };
 }
 
 export const hayBloqueos = (ev: ConteoEvaluado[]) => ev.some((e) => e.bloqueos.length > 0);
@@ -369,7 +406,7 @@ export const hayBloqueos = (ev: ConteoEvaluado[]) => ev.some((e) => e.bloqueos.l
 export function resumenDecisiones(ev: ConteoEvaluado[]) {
   const r = { auditado: 0, conflicto: 0, pendiente: 0, na: 0 };
   ev.forEach((e) => {
-    if (e.decision.status === 'auditado') r.auditado++;
+    if (e.decision.status === 'auditado' || e.decision.status === 'cerrado_forzado') r.auditado++;
     else if (e.decision.status === 'conflicto') r.conflicto++;
     else if (e.decision.status === 'n/a') r.na++;
     else r.pendiente++;

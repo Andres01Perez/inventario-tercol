@@ -889,6 +889,7 @@ export type Database = {
           erp_total: number | null
           factor_um: number
           fecha_corte_erp: string | null
+          fecha_saldos_nago: string | null
           id: string
           inventory_id: string
           material_type: Database["public"]["Enums"]["material_type"]
@@ -908,6 +909,7 @@ export type Database = {
           erp_total?: never
           factor_um?: number
           fecha_corte_erp?: string | null
+          fecha_saldos_nago?: string | null
           id?: string
           inventory_id: string
           material_type: Database["public"]["Enums"]["material_type"]
@@ -926,6 +928,7 @@ export type Database = {
           erp_total?: never
           factor_um?: number
           fecha_corte_erp?: string | null
+          fecha_saldos_nago?: string | null
           id?: string
           inventory_id?: string
           material_type?: Database["public"]["Enums"]["material_type"]
@@ -1938,6 +1941,7 @@ export type Database = {
       prov_importar_conteos: {
         Args: {
           _alias?: Json
+          _confirmar_cambios?: boolean
           _filas: Json
           _historica?: boolean
           _inventory_id: string
@@ -1967,6 +1971,10 @@ export type Database = {
       }
       prov_reabrir: { Args: { _id: string; _motivo: string }; Returns: Json }
       prov_revalidar: { Args: { _id: string }; Returns: Json }
+      prov_vaciar_zona: {
+        Args: { _confirmacion: string; _inventory_id: string }
+        Returns: Json
+      }
       prov_validar_manual: {
         Args: {
           _cantidad: number

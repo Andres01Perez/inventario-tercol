@@ -1,5 +1,5 @@
 import React, { useRef, useState } from 'react';
-import { useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { Download, Loader2, Upload } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -12,7 +12,8 @@ import { formatQty } from '@/lib/format';
 import { descargarHojas } from '@/lib/aMontar';
 import { createImportErrorReport, type ImportErrorReport } from '@/lib/importErrors';
 import { parseSaldosNago, type SaldoNagoFila } from '@/lib/provParser';
-import { provRpc, type SaldosPreview } from '@/hooks/useProveedores';
+import { fetchCortesDeSesion, fetchProveedores, provRpc, type SaldosPreview } from '@/hooks/useProveedores';
+import { diasEntreCortes, DIAS_TOLERANCIA_CORTE } from '@/lib/provValidacion';
 import ProvErrorPanel from './ProvErrorPanel';
 
 interface Props { open: boolean; onOpenChange: (o: boolean) => void; inventoryId: string }
@@ -80,6 +81,14 @@ const ImportarSaldosDialog: React.FC<Props> = ({ open, onOpenChange, inventoryId
     filas: [['FILA', 'REFERENCIA', 'PROVEEDOR', 'TOTAL'], ...preview.sin_maestra.map((s) => [s.fila, s.referencia, s.proveedor, Number(s.total)])],
   }], `Saldos_NAGO_fuera_de_maestra_${new Date().toISOString().slice(0, 10)}.xlsx`);
 
+  const { data: catalogo = [] } = useQuery({ queryKey: ['prov', 'catalogo'], queryFn: fetchProveedores, enabled: open });
+  const { data: cortesSesion = {} } = useQuery({ queryKey: ['prov', 'cortes-sesion', inventoryId], queryFn: () => fetchCortesDeSesion(inventoryId), enabled: open });
+  const cortesLejanos = (preview && fecha ? preview.proveedores : []).flatMap((p) => {
+    const prov = catalogo.find((c) => c.codigo_erp.trim().toUpperCase() === p.codigo.trim().toUpperCase());
+    const sesion = prov ? cortesSesion[prov.id] : undefined;
+    const dias = diasEntreCortes(fecha, sesion);
+    return dias !== null && dias > DIAS_TOLERANCIA_CORTE ? [{ nombre: p.nombre, sesion: sesion as string, dias }] : [];
+  });
   const nuevos = preview?.proveedores.filter((p) => p.nuevo) ?? [];
   const bloqueado = erroresLectura.length > 0 || (preview?.invalidas.length ?? 0) > 0;
   const puedeAplicar = !!preview && !!fecha && !bloqueado && preview.aplicables > 0 && !busy;
@@ -91,7 +100,8 @@ const ImportarSaldosDialog: React.FC<Props> = ({ open, onOpenChange, inventoryId
           <DialogTitle>Importar saldos NAGO</DialogTitle>
           <DialogDescription>
             Excel exportado de NAGO con las columnas id, idproveedor, proveedor, ref, tipo, disponible y reservado. Actualiza el catálogo de
-            proveedores y el saldo ERP de cada referencia; no toca los conteos.
+            proveedores y el saldo ERP de cada referencia; no toca los conteos. Solo se carga en el inventario abierto; si vuelves a cargar
+            el mismo archivo, se actualiza y no se duplica.
           </DialogDescription>
         </DialogHeader>
 
@@ -164,6 +174,15 @@ const ImportarSaldosDialog: React.FC<Props> = ({ open, onOpenChange, inventoryId
                 </Table>
               </div>
             </div>
+
+            {cortesLejanos.length > 0 && (
+              <div className="rounded-lg border border-amber-500/40 bg-amber-500/5 p-3 text-sm">
+                <p className="font-medium">Esta fecha de corte difiere en más de 7 días de la sesión de conteo ya registrada.</p>
+                <ul className="list-disc pl-5 text-xs text-muted-foreground mt-1">
+                  {cortesLejanos.map((c) => <li key={c.nombre}>{c.nombre}: conteo del {c.sesion.split('-').reverse().join('/')} ({c.dias} días)</li>)}
+                </ul>
+              </div>
+            )}
 
             {preview.sin_maestra_total > 0 && (
               <div className="rounded-lg border border-amber-500/40 bg-amber-500/5 p-3 text-sm space-y-2">

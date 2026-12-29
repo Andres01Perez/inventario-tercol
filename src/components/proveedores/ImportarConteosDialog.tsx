@@ -16,20 +16,22 @@ import { descargarHojas } from '@/lib/aMontar';
 import { createImportErrorReport, type ImportErrorReport } from '@/lib/importErrors';
 import type { Familia } from '@/lib/referenciaNueva';
 import {
-  claveProveedor, evaluarConteos, hayBloqueos, normTexto, parseConteosProveedor, payloadConteos, resumenDecisiones, sesionesDeCarga,
+  avisosPorProveedor, claveProveedor, evaluarConteos, hayBloqueos, normTexto, parseConteosProveedor, payloadConteos, resumenDecisiones, sesionesDeCarga,
   type ConteoFila, type ConteoHechos,
 } from '@/lib/provParser';
 import { PROV_STATUS_CLASS, PROV_STATUS_LABEL } from '@/lib/provValidacion';
 import { fetchProveedores, provRpc } from '@/hooks/useProveedores';
 import ProvErrorPanel from './ProvErrorPanel';
 
-interface Props { open: boolean; onOpenChange: (o: boolean) => void; inventoryId: string; inventarioCerrado: boolean }
+interface Props { open: boolean; onOpenChange: (o: boolean) => void; inventoryId: string }
+
+const fechaCorta = (iso: string) => iso.split('-').reverse().join('/');
 
 /** Resolver una referencia que no está en la maestra: emparejar con una existente o crearla. */
 const ResolverReferencia: React.FC<{
-  inventoryId: string; referencia: string; filas: number; permiteCrear: boolean;
+  inventoryId: string; referencia: string; filas: number;
   onEmparejar: (existente: string) => void; onCreada: () => void;
-}> = ({ inventoryId, referencia, filas, permiteCrear, onEmparejar, onCreada }) => {
+}> = ({ inventoryId, referencia, filas, onEmparejar, onCreada }) => {
   const [manual, setManual] = useState('');
   const [creando, setCreando] = useState(false);
   const [familia, setFamilia] = useState<Familia | ''>('');
@@ -83,14 +85,14 @@ const ResolverReferencia: React.FC<{
           ))}
           <Input value={manual} onChange={(e) => setManual(e.target.value)} placeholder="Otra referencia existente" className="h-8 w-52" />
           <Button type="button" size="sm" variant="secondary" disabled={!manual.trim()} onClick={() => onEmparejar(normTexto(manual))}>Emparejar</Button>
-          {permiteCrear && <Button type="button" size="sm" variant="ghost" onClick={() => setCreando(true)}>Crear como nueva</Button>}
+          <Button type="button" size="sm" variant="ghost" onClick={() => setCreando(true)}>Crear como nueva</Button>
         </div>
       )}
     </div>
   );
 };
 
-const ImportarConteosDialog: React.FC<Props> = ({ open, onOpenChange, inventoryId, inventarioCerrado }) => {
+const ImportarConteosDialog: React.FC<Props> = ({ open, onOpenChange, inventoryId }) => {
   const queryClient = useQueryClient();
   const fileRef = useRef<HTMLInputElement>(null);
   const [archivos, setArchivos] = useState<string[]>([]);
@@ -99,17 +101,16 @@ const ImportarConteosDialog: React.FC<Props> = ({ open, onOpenChange, inventoryI
   const [refMap, setRefMap] = useState<Record<string, string>>({});
   const [provMap, setProvMap] = useState<Record<string, string>>({});
   const [factores, setFactores] = useState<Record<string, number | undefined>>({});
-  const [historicaMarcada, setHistoricaMarcada] = useState(false);
+  const [historica, setHistorica] = useState(false);
+  const [confirmaCambios, setConfirmaCambios] = useState(false);
   const [confirmacion, setConfirmacion] = useState('');
   const [error, setError] = useState<{ report: ImportErrorReport; etapa: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [soloProblemas, setSoloProblemas] = useState(false);
   const [version, setVersion] = useState(0);
 
-  const historica = inventarioCerrado || historicaMarcada;
-
   const limpiar = () => {
-    setArchivos([]); setFilas([]); setAvisos([]); setRefMap({}); setProvMap({}); setFactores({}); setError(null); setConfirmacion('');
+    setArchivos([]); setFilas([]); setAvisos([]); setRefMap({}); setProvMap({}); setFactores({}); setError(null); setConfirmacion(''); setConfirmaCambios(false);
   };
 
   const { data: proveedores = [] } = useQuery({ queryKey: ['prov', 'catalogo'], queryFn: fetchProveedores, enabled: open });
@@ -181,7 +182,11 @@ const ImportarConteosDialog: React.FC<Props> = ({ open, onOpenChange, inventoryI
   const resumen = resumenDecisiones(evaluadas);
   const visibles = (soloProblemas ? evaluadas.filter((e) => e.bloqueos.length || e.advertencias.length) : evaluadas).slice(0, 300);
   const exigeConfirmar = historica;
-  const puedeAplicar = !bloqueada && !busy && !isFetching && (!exigeConfirmar || confirmacion.trim().toUpperCase() === 'APLICAR');
+  const cambian = evaluadas.filter((e) => e.cambiaConteo);
+  const sinCambios = evaluadas.filter((e) => e.sinCambios).length;
+  const porProveedor = useMemo(() => avisosPorProveedor(evaluadas), [evaluadas]);
+  const puedeAplicar = !bloqueada && !busy && !isFetching && (!exigeConfirmar || confirmacion.trim().toUpperCase() === 'APLICAR')
+    && (cambian.length === 0 || confirmaCambios);
 
   const aplicar = async () => {
     setBusy(true);
@@ -189,6 +194,7 @@ const ImportarConteosDialog: React.FC<Props> = ({ open, onOpenChange, inventoryI
       const alias = Object.entries(provMap).map(([k, proveedor_id]) => ({ proveedor_id, alias: k.split('|')[1] })).filter((a) => a.alias);
       const r = await provRpc<{ filas: number; auditadas: number; conflictos: number; pendientes: number }>('prov_importar_conteos', {
         _inventory_id: inventoryId, _filas: payloadConteos(evaluadas), _sesiones: sesionesDeCarga(evaluadas), _historica: historica, _alias: alias,
+        _confirmar_cambios: cambian.length > 0 && confirmaCambios,
       });
       toast.success(`Conteos cargados: ${r.filas} filas · ${r.auditadas} auditadas · ${r.conflictos} en conflicto · ${r.pendientes} pendientes`);
       queryClient.invalidateQueries({ queryKey: ['prov'] });
@@ -220,7 +226,8 @@ const ImportarConteosDialog: React.FC<Props> = ({ open, onOpenChange, inventoryI
           <DialogTitle>Importar conteos de proveedores</DialogTitle>
           <DialogDescription>
             Acepta la plantilla "REGISTRO DE INVENTARIO A PROVEEDORES" (hojas Conteo Proveedor y Control TERCOL) o el archivo plano consolidado.
-            Puedes elegir varios archivos a la vez. Nada se guarda hasta que pulses Aplicar, y se guarda todo o nada.
+            Puedes elegir varios archivos a la vez. Nada se guarda hasta que pulses Aplicar, y se guarda todo o nada. Solo se carga en el inventario abierto;
+            si vuelves a cargar el mismo archivo, se actualiza y no se duplica.
           </DialogDescription>
         </DialogHeader>
 
@@ -232,13 +239,10 @@ const ImportarConteosDialog: React.FC<Props> = ({ open, onOpenChange, inventoryI
           </Button>
           {archivos.length > 0 && <span className="text-sm text-muted-foreground">{archivos.length === 1 ? archivos[0] : `${archivos.length} archivos`} · {filas.length} filas</span>}
           <div className="flex items-center gap-2 ml-auto">
-            <Checkbox id="carga-historica" checked={historica} disabled={inventarioCerrado} onCheckedChange={(v) => setHistoricaMarcada(v === true)} />
+            <Checkbox id="carga-historica" checked={historica} onCheckedChange={(v) => setHistorica(v === true)} />
             <Label htmlFor="carga-historica" className="font-normal">Carga histórica: cerrar con el último conteo de la plantilla</Label>
           </div>
         </div>
-        {inventarioCerrado && (
-          <p className="text-sm text-muted-foreground">Este inventario está cerrado: solo se permite la carga histórica y no se pueden crear referencias nuevas.</p>
-        )}
 
         {error && <ProvErrorPanel report={error.report} etapa={error.etapa} />}
         {errorPreview && <ProvErrorPanel etapa="Revisión contra la maestra" report={createImportErrorReport(errorPreview, { stage: 'referencias' })} />}
@@ -263,6 +267,24 @@ const ImportarConteosDialog: React.FC<Props> = ({ open, onOpenChange, inventoryI
               <Button type="button" size="sm" variant="outline" className="ml-auto" onClick={descargarRevision}><Download className="h-3.5 w-3.5 mr-1" />Descargar revisión</Button>
             </div>
 
+            {porProveedor.sinSaldos.length > 0 && (
+              <div className="rounded-lg border border-amber-500/40 bg-amber-500/5 p-3 text-sm">
+                <p className="font-medium">{porProveedor.sinSaldos.length === 1 ? 'Un proveedor no tiene' : `${porProveedor.sinSaldos.length} proveedores no tienen`} saldos NAGO cargados en este inventario.</p>
+                <p className="text-xs text-muted-foreground mt-1">El orden esperado es maestra → saldos NAGO → conteos. Puedes continuar, pero sin saldos no se compara contra el ERP: {porProveedor.sinSaldos.join(', ')}.</p>
+              </div>
+            )}
+
+            {porProveedor.cortes.length > 0 && (
+              <div className="rounded-lg border border-amber-500/40 bg-amber-500/5 p-3 text-sm">
+                <p className="font-medium">La fecha de corte de los saldos NAGO y la del conteo difieren en más de 7 días.</p>
+                <ul className="list-disc pl-5 text-xs text-muted-foreground mt-1">
+                  {porProveedor.cortes.map((c) => (
+                    <li key={`${c.proveedor}|${c.fechaSesion}`}>{c.proveedor}: saldos del {fechaCorta(c.fechaSaldos)}, conteo del {fechaCorta(c.fechaSesion)} ({c.dias} días)</li>
+                  ))}
+                </ul>
+              </div>
+            )}
+
             {provPendientes.length > 0 && (
               <div className="space-y-2">
                 <p className="text-sm font-medium">Proveedores que no reconozco ({provPendientes.length}). Elige a cuál corresponde; el nombre queda guardado como alias.</p>
@@ -286,7 +308,7 @@ const ImportarConteosDialog: React.FC<Props> = ({ open, onOpenChange, inventoryI
                 <p className="text-sm font-medium">Referencias que no están en la maestra ({refPendientes.length})</p>
                 {refPendientes.slice(0, 30).map(([ref, n]) => (
                   <ResolverReferencia
-                    key={ref} inventoryId={inventoryId} referencia={ref} filas={n} permiteCrear={!inventarioCerrado}
+                    key={ref} inventoryId={inventoryId} referencia={ref} filas={n}
                     onEmparejar={(existente) => setRefMap((m) => ({ ...m, [ref]: existente }))}
                     onCreada={() => setVersion((v) => v + 1)}
                   />
@@ -362,6 +384,28 @@ const ImportarConteosDialog: React.FC<Props> = ({ open, onOpenChange, inventoryI
               </div>
               {evaluadas.length > visibles.length && !soloProblemas && <p className="text-xs text-muted-foreground mt-1">Se muestran 300 de {evaluadas.length} filas; la revisión completa está en el Excel.</p>}
             </div>
+
+            {cambian.length > 0 && !bloqueada && (
+              <div className="rounded-lg border border-amber-500/40 bg-amber-500/5 p-3 space-y-2 text-sm">
+                <p className="font-medium">Cambia conteo en {cambian.length} {cambian.length === 1 ? 'referencia ya validada' : 'referencias ya validadas'}</p>
+                <ul className="list-disc pl-5 text-xs max-h-32 overflow-auto">
+                  {cambian.slice(0, 100).map((e) => (
+                    <li key={e.fila.key}>
+                      {e.hechos.proveedor_nombre} · <span className="font-mono">{e.hechos.referencia_maestra}</span>:
+                      {' '}antes C1 {e.hechos.c1_actual ?? '—'} · C2 {e.hechos.c2_actual ?? '—'} · C3 {e.hechos.c3_actual ?? '—'} (validado {e.hechos.validado_actual ?? '—'});
+                      {' '}el archivo trae C1 {e.fila.c1 ?? '—'} · C2 {e.fila.c2 ?? '—'} · C3 {e.fila.c3 ?? '—'}
+                    </li>
+                  ))}
+                </ul>
+                <div className="flex items-center gap-2">
+                  <Checkbox id="confirma-cambios" checked={confirmaCambios} onCheckedChange={(v) => setConfirmaCambios(v === true)} />
+                  <Label htmlFor="confirma-cambios" className="font-normal">Confirmo que quiero reemplazar esos conteos y volver a validar</Label>
+                </div>
+              </div>
+            )}
+            {sinCambios > 0 && (
+              <p className="text-xs text-muted-foreground">{sinCambios} {sinCambios === 1 ? 'fila ya estaba validada' : 'filas ya estaban validadas'} con los mismos conteos: no se {sinCambios === 1 ? 'toca' : 'tocan'}.</p>
+            )}
 
             {exigeConfirmar && !bloqueada && (
               <div className="rounded-lg border border-amber-500/40 bg-amber-500/5 p-3 space-y-2 text-sm">

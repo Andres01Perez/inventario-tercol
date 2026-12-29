@@ -1,9 +1,9 @@
 // @ts-ignore bun:test is provided by the Bun test runner
 import { describe, it, expect } from 'bun:test';
 import * as XLSX from 'xlsx';
-import { cierreHistorico, decidirValidacion, MOTIVO_HISTORICO } from './provValidacion';
+import { cierreHistorico, cortesDifieren, decidirValidacion, diasEntreCortes, MOTIVO_HISTORICO } from './provValidacion';
 import {
-  evaluarConteos, hayBloqueos, leerFecha, leerNumero, parseConteosProveedor, parseSaldosNago, payloadConteos,
+  avisosPorProveedor, evaluarConteos, hayBloqueos, leerFecha, leerNumero, parseConteosProveedor, parseSaldosNago, payloadConteos,
   resumenDecisiones, sesionesDeCarga, type ConteoHechos,
 } from './provParser';
 import { buildPlanilla, HOJA_CONTEO, HOJA_CONTROL, type CeldaPlanilla } from './provPlanilla';
@@ -193,6 +193,46 @@ describe('bloqueos y advertencias de la carga de conteos', () => {
     expect(hist[1].decision).toMatchObject({ cantidad: 44, ronda: 2 });
     expect(payloadConteos(normal)[0]).toMatchObject({ proveedor_id: 'p1', referencia: 'AL182', c3: 44, factor_um: 1, fecha_corte: '2026-06-30' });
     expect(sesionesDeCarga(normal)).toEqual([{ proveedor_id: 'p1', fecha_corte: '2026-06-30', tipo_inventario: 'Importado' }]);
+  });
+});
+
+describe('reimportación y avisos por proveedor', () => {
+  const filas = parseConteosProveedor(plantilla(), 'galv.xlsx').filas.slice(0, 1);
+  const f = filas[0];
+
+  it('ya validada con otros conteos: marca "cambia conteo" sin bloquear', () => {
+    const ev = evaluarConteos(filas, [hecho({ status_actual: 'auditado', c1_actual: 1, c2_actual: 1, validado_actual: 1 })])[0];
+    expect(ev.cambiaConteo).toBe(true);
+    expect(ev.bloqueos).toHaveLength(0);
+    expect(ev.advertencias.join(' ')).toContain('Cambia conteo');
+  });
+  it('ya validada con los mismos conteos: no cambia y conserva lo validado', () => {
+    const ev = evaluarConteos(filas, [hecho({ status_actual: 'cerrado_forzado', c1_actual: f.c1, c2_actual: f.c2, c3_actual: f.c3, validado_actual: 7 })])[0];
+    expect(ev.cambiaConteo).toBe(false);
+    expect(ev.sinCambios).toBe(true);
+    expect(ev.decision).toMatchObject({ status: 'cerrado_forzado', cantidad: 7 });
+    expect(resumenDecisiones([ev]).auditado).toBe(1);
+  });
+  it('sin validar, reimportar otros conteos no pide confirmación', () => {
+    const ev = evaluarConteos(filas, [hecho({ status_actual: 'conflicto', c1_actual: 1, c2_actual: 2 })])[0];
+    expect(ev.cambiaConteo).toBe(false);
+    expect(ev.sinCambios).toBe(false);
+  });
+  it('los cortes difieren solo con más de 7 días', () => {
+    expect(diasEntreCortes('2026-06-30', '2026-07-07')).toBe(7);
+    expect(cortesDifieren('2026-06-30', '2026-07-07')).toBe(false);
+    expect(cortesDifieren('2026-06-30', '2026-07-08')).toBe(true);
+    expect(cortesDifieren('2026-07-08', '2026-06-30')).toBe(true);
+    expect(cortesDifieren(null, '2026-06-30')).toBe(false);
+  });
+  it('advierte proveedor sin saldos NAGO y corte lejano, sin bloquear', () => {
+    const sin = evaluarConteos(filas, [hecho()]);
+    expect(avisosPorProveedor(sin)).toEqual({ sinSaldos: ['GALVANIZADOS'], cortes: [] });
+    expect(hayBloqueos(sin)).toBe(false);
+    const lejos = avisosPorProveedor(evaluarConteos(filas, [hecho({ fecha_saldos: '2026-06-01' })]));
+    expect(lejos.sinSaldos).toEqual([]);
+    expect(lejos.cortes).toEqual([{ proveedor: 'GALVANIZADOS', fechaSaldos: '2026-06-01', fechaSesion: '2026-06-30', dias: 29 }]);
+    expect(avisosPorProveedor(evaluarConteos(filas, [hecho({ fecha_saldos: '2026-06-25' })])).cortes).toEqual([]);
   });
 });
 

@@ -52,6 +52,24 @@ export function cierreHistorico(
   return { status: 'auditado', auditRound: ronda, cantidad: valor * factor, ronda, motivo: MOTIVO_HISTORICO };
 }
 
+/** Tolerancia entre la fecha de corte de los saldos NAGO y la de la sesión de conteo. */
+export const DIAS_TOLERANCIA_CORTE = 7;
+
+/** Días entre dos fechas ISO (aaaa-mm-dd); null si falta alguna. */
+export function diasEntreCortes(a: string | null | undefined, b: string | null | undefined): number | null {
+  if (!a || !b) return null;
+  const ta = Date.parse(`${a.slice(0, 10)}T00:00:00Z`);
+  const tb = Date.parse(`${b.slice(0, 10)}T00:00:00Z`);
+  if (Number.isNaN(ta) || Number.isNaN(tb)) return null;
+  return Math.round(Math.abs(ta - tb) / 86_400_000);
+}
+
+/** Advierte solo cuando difieren en más de 7 días. */
+export const cortesDifieren = (a: string | null | undefined, b: string | null | undefined) => {
+  const d = diasEntreCortes(a, b);
+  return d !== null && d > DIAS_TOLERANCIA_CORTE;
+};
+
 export const PROV_STATUS_LABEL: Record<string, string> = {
   pendiente: 'Pendiente',
   conflicto: 'Conflicto',

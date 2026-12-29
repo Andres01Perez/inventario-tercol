@@ -1,12 +1,15 @@
 import React, { useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import { AlertTriangle, CheckCircle2, Download, FileSpreadsheet, Upload } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Download, FileSpreadsheet, Loader2, Trash2, Upload } from 'lucide-react';
 import AppLayout from '@/components/layout/AppLayout';
 import ReadOnlyBanner from '@/components/shared/ReadOnlyBanner';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { useAuth } from '@/contexts/AuthContext';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { useInventory } from '@/contexts/InventoryContext';
@@ -14,7 +17,7 @@ import { formatMoney, formatQty, formatSignedQty } from '@/lib/format';
 import { descargarHojas } from '@/lib/aMontar';
 import { downloadBlob } from '@/lib/valorizacionExport';
 import { buildPlanilla, escribirPlanilla, nombrePlanilla } from '@/lib/provPlanilla';
-import { fetchProvAuditoria, fetchProvControl, mensajeError } from '@/hooks/useProveedores';
+import { fetchProvAuditoria, fetchProvControl, mensajeError, provRpc } from '@/hooks/useProveedores';
 import ImportarSaldosDialog from '@/components/proveedores/ImportarSaldosDialog';
 import ImportarConteosDialog from '@/components/proveedores/ImportarConteosDialog';
 
@@ -22,7 +25,12 @@ const POR_PAGINA = 100;
 const TODOS = 'todos';
 
 const InventarioProveedores: React.FC = () => {
-  const { inventoryId, isReadOnly } = useInventory();
+  const { inventoryId, isReadOnly, inventory } = useInventory();
+  const { role } = useAuth();
+  const queryClient = useQueryClient();
+  const [vaciar, setVaciar] = useState(false);
+  const [textoVaciar, setTextoVaciar] = useState('');
+  const [vaciando, setVaciando] = useState(false);
   const [params, setParams] = useSearchParams();
   const [saldos, setSaldos] = useState(false);
   const [conteos, setConteos] = useState(false);
@@ -83,6 +91,23 @@ const InventarioProveedores: React.FC = () => {
     }
   };
 
+  const vaciarZona = async () => {
+    if (!inventoryId) return;
+    setVaciando(true);
+    try {
+      const r = await provRpc<{ referencias: number; conteos: number; validaciones: number; sesiones: number }>('prov_vaciar_zona', {
+        _inventory_id: inventoryId, _confirmacion: textoVaciar,
+      });
+      toast.success(`Zona de proveedores vaciada: ${r.referencias} saldos, ${r.conteos} conteos, ${r.validaciones} validaciones y ${r.sesiones} sesiones`);
+      queryClient.invalidateQueries({ queryKey: ['prov'] });
+      setVaciar(false); setTextoVaciar('');
+    } catch (e) {
+      toast.error(mensajeError(e));
+    } finally {
+      setVaciando(false);
+    }
+  };
+
   const descargarDiferencias = () => control && descargarHojas([{
     nombre: 'Control vs maestra', anchos: [24, 10, 16, 16, 16],
     filas: [['REFERENCIA', 'FAMILIA', 'MAESTRA', 'ZONA PROVEEDORES', 'DIFERENCIA'],
@@ -98,11 +123,16 @@ const InventarioProveedores: React.FC = () => {
 
         <div className="flex flex-wrap items-center gap-2">
           <Button type="button" onClick={() => setSaldos(true)} disabled={!inventoryId || isReadOnly}><Upload className="h-4 w-4 mr-2" />Importar saldos NAGO</Button>
-          <Button type="button" variant="outline" onClick={() => setConteos(true)} disabled={!inventoryId}><Upload className="h-4 w-4 mr-2" />Importar conteos</Button>
+          <Button type="button" variant="outline" onClick={() => setConteos(true)} disabled={!inventoryId || isReadOnly}><Upload className="h-4 w-4 mr-2" />Importar conteos</Button>
           <Button type="button" variant="outline" onClick={planilla} disabled={proveedor === TODOS || generando} title={proveedor === TODOS ? 'Elige un proveedor en el filtro' : undefined}>
             <FileSpreadsheet className="h-4 w-4 mr-2" />Planilla para proveedor
           </Button>
           {proveedor === TODOS && <span className="text-xs text-muted-foreground">Para la planilla, elige un proveedor en el filtro.</span>}
+          {role === 'superadmin' && !isReadOnly && (
+            <Button type="button" variant="outline" className="ml-auto text-destructive border-destructive/40 hover:text-destructive" onClick={() => setVaciar(true)} disabled={!inventoryId || filas.length === 0}>
+              <Trash2 className="h-4 w-4 mr-2" />Vaciar zona de proveedores de este inventario
+            </Button>
+          )}
         </div>
 
         {control && (
@@ -198,7 +228,29 @@ const InventarioProveedores: React.FC = () => {
       </div>
 
       {inventoryId && <ImportarSaldosDialog open={saldos} onOpenChange={setSaldos} inventoryId={inventoryId} />}
-      {inventoryId && <ImportarConteosDialog open={conteos} onOpenChange={setConteos} inventoryId={inventoryId} inventarioCerrado={isReadOnly} />}
+      {inventoryId && <ImportarConteosDialog open={conteos} onOpenChange={setConteos} inventoryId={inventoryId} />}
+
+      <Dialog open={vaciar} onOpenChange={(o) => { setVaciar(o); if (!o) setTextoVaciar(''); }}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Vaciar zona de proveedores</DialogTitle>
+            <DialogDescription>
+              Se borran los saldos, conteos, validaciones y sesiones de proveedores del inventario «{inventory?.nombre ?? 'actual'}». El catálogo de
+              proveedores, los alias, los líderes asignados y la lista de excluidos se conservan. No se puede deshacer.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-1">
+            <Label htmlFor="vaciar-confirmar">Para confirmar, escribe <strong className="text-destructive">BORRAR</strong></Label>
+            <Input id="vaciar-confirmar" value={textoVaciar} onChange={(e) => setTextoVaciar(e.target.value)} placeholder="Escribe BORRAR" autoComplete="off" />
+          </div>
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={() => setVaciar(false)}>Cancelar</Button>
+            <Button type="button" variant="destructive" onClick={vaciarZona} disabled={textoVaciar !== 'BORRAR' || vaciando}>
+              {vaciando && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}Vaciar zona
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </AppLayout>
   );
 };
