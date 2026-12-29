@@ -174,7 +174,7 @@ function parsePlantilla(wb: XLSX.WorkBook, archivo: string): ConteosParse {
   if (bloques.length === 0) throw new Error(`${archivo}: la hoja "${nombreConteo}" no tiene la fila de encabezado con REFERENCIA en la columna B.`);
   const control = nombreControl ? leerBloques(hojaAMatriz(wb.Sheets[nombreControl])) : [];
   const avisos: string[] = [];
-  if (!nombreControl) avisos.push(`${archivo}: no trae la hoja "Control TERCOL"; no se toma el saldo del sistema.`);
+  if (!nombreControl) avisos.push(`${archivo}: no trae la hoja "Control TERCOL"; no se toma el saldo del sistema del archivo (se usan los saldos NAGO ya cargados).`);
   const filas: ConteoFila[] = [];
 
   bloques.forEach((b, bi) => {

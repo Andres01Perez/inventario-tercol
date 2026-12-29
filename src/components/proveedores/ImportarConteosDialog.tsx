@@ -247,7 +247,10 @@ const ImportarConteosDialog: React.FC<Props> = ({ open, onOpenChange, inventoryI
         {error && <ProvErrorPanel report={error.report} etapa={error.etapa} />}
         {errorPreview && <ProvErrorPanel etapa="Revisión contra la maestra" report={createImportErrorReport(errorPreview, { stage: 'referencias' })} />}
         {avisos.length > 0 && (
-          <ul className="text-xs text-muted-foreground list-disc pl-5">{avisos.map((a, i) => <li key={i}>{a}</li>)}</ul>
+          <div className="text-xs text-muted-foreground">
+            <p className="font-medium">Avisos informativos (no impiden importar):</p>
+            <ul className="list-disc pl-5">{avisos.map((a, i) => <li key={i}>{a}</li>)}</ul>
+          </div>
         )}
 
         {filas.length > 0 && isFetching && evaluadas.length === 0 && (

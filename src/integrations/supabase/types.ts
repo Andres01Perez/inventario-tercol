@@ -2133,6 +2133,15 @@ export type Database = {
         Args: { _codigo: string; _nombre: string }
         Returns: string
       }
+      prov__resolver_referencias: {
+        Args: { _inventory_id: string; _refs: string[] }
+        Returns: {
+          descripcion: string
+          material_type: Database["public"]["Enums"]["material_type"]
+          ref: string
+          referencia: string
+        }[]
+      }
       prov__validar: { Args: { _id: string; _uid: string }; Returns: Json }
       prov_agregar_referencia: {
         Args: {
