@@ -6,7 +6,10 @@ import { clasificarPeticion, MENSAJE_VER_COMO } from '@/lib/verComo';
  * las escrituras que la traen) y cancela las escrituras antes de que salgan.
  * Se instala antes de crear el cliente del backend (primer import de main.tsx).
  */
-const estado = { activo: false, bloqueadas: 0, enviadas: 0, ultimas: [] as string[] };
+interface Estado { activo: boolean; bloqueadas: number; enviadas: number; ultimas: string[] }
+// El estado vive en `globalThis` para que sea uno solo aunque el módulo se cargue más de una vez.
+const G = globalThis as typeof globalThis & { __verComoEstado?: Estado };
+const estado: Estado = (G.__verComoEstado ??= { activo: false, bloqueadas: 0, enviadas: 0, ultimas: [] });
 
 export const setVerComoActivo = (activo: boolean) => {
   estado.activo = activo;
@@ -16,13 +19,13 @@ export const verComoActivo = () => estado.activo;
 /** Escrituras canceladas en el navegador y peticiones de lectura enviadas desde que se activó el modo. */
 export const verComoContadores = () => ({ bloqueadas: estado.bloqueadas, lecturas: estado.enviadas, ultimas: [...estado.ultimas] });
 
-const BASE: string = (import.meta as { env?: Record<string, string> }).env?.VITE_SUPABASE_URL ?? '';
+const BASE: string = String(import.meta.env.VITE_SUPABASE_URL ?? '').replace(/\/+$/, '');
 
 const instalar = () => {
   const g = globalThis as typeof globalThis & { __verComoFetch?: boolean; __verComo?: unknown };
   if (g.__verComoFetch || typeof g.fetch !== 'function') return;
   g.__verComoFetch = true;
-  g.__verComo = { contadores: verComoContadores, activo: verComoActivo };
+  g.__verComo = { contadores: verComoContadores, activo: verComoActivo, base: () => BASE };
   const original = g.fetch.bind(g);
 
   g.fetch = (input: RequestInfo | URL, init?: RequestInit) => {

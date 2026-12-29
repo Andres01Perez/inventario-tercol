@@ -956,7 +956,7 @@ const AuditoriaBodegaTable: React.FC<Props> = ({ bodega, materialType }) => {
             </SelectContent>
           </Select>
           <Select value={locationFilter} onValueChange={setLocationFilter}>
-            <SelectTrigger className="w-[180px]"><SelectValue placeholder="Ubicación" /></SelectTrigger>
+            <SelectTrigger className="w-[220px]"><SelectValue placeholder="Bodega física" /></SelectTrigger>
             <SelectContent>
               <SelectItem value="all">Todas las bodegas físicas</SelectItem>
               {locationOptions?.map((loc) => <SelectItem key={loc} value={loc}>{loc}</SelectItem>)}
@@ -1015,7 +1015,7 @@ const AuditoriaBodegaTable: React.FC<Props> = ({ bodega, materialType }) => {
       <div className="rounded-lg border border-border overflow-hidden">
         <ScrollArea className="w-full">
           <div className="min-w-fit">
-            <div className="flex items-center bg-muted/50 border-b border-border font-semibold text-sm">
+            <div className="flex items-center bg-muted border-b border-border font-semibold text-sm">
               <div className="w-[240px] min-w-[240px] px-3 sticky left-0 z-10 bg-muted py-3">Referencia</div>
               {columnas.ve('info') && <div className="w-[50px] min-w-[50px] px-2 py-3">Info</div>}
               {columnas.ve('erp') && <div className="w-[90px] min-w-[90px] px-2 py-3 text-right">ERP {bodega === 'almacen' ? 'Alm' : 'Planta'}</div>}

@@ -852,7 +852,7 @@ const AuditoriaPtTable: React.FC = () => {
       <div className="rounded-lg border border-border overflow-hidden">
         <ScrollArea className="w-full">
           <div className="min-w-fit">
-            <div className="flex items-center bg-muted/50 border-b border-border font-semibold text-sm">
+            <div className="flex items-center bg-muted border-b border-border font-semibold text-sm">
               <div className="w-[240px] min-w-[240px] px-3 sticky left-0 z-10 bg-muted py-3">Referencia</div>
               {columnas.ve('descripcion') && <div className="w-[220px] min-w-[220px] px-2 py-3">Descripción / Ubicación</div>}
               {columnas.ve('erp') && <div className="w-[100px] min-w-[100px] px-2 py-3 text-right">ERP</div>}

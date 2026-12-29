@@ -1,0 +1,2 @@
+DROP TRIGGER IF EXISTS trg_aa_bloquear_ver_como ON public.audit_logs;
+CREATE TRIGGER trg_aa_bloquear_ver_como BEFORE INSERT OR UPDATE OR DELETE ON public.audit_logs FOR EACH STATEMENT EXECUTE FUNCTION public.bloquear_ver_como();

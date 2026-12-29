@@ -33,7 +33,8 @@ export const nombreBodega = (b: 'almacen' | 'planta' | null): string =>
 export const nombreSaludo = (fullName: string | null | undefined): string => {
   const n = (fullName ?? '').trim().replace(/\s+/g, ' ');
   if (!n) return 'Usuario';
-  const noPersona = /\d/.test(n) || /\b(piso|bodega|planta|almac[eé]n|zona|turno)\b/i.test(n) || / - /.test(n) || /[()]/.test(n);
+  // Cuenta de zona o de varias personas: tiene números, varios nombres con guion o empieza por la zona.
+  const noPersona = /\d/.test(n) || / - /.test(n) || /^(piso|bodega|planta|almac[eé]n|zona|turno)\b/i.test(n);
   return noPersona ? n : n.split(' ')[0];
 };
 

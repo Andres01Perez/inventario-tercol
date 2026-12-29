@@ -54,6 +54,8 @@ describe('nombres visibles de rol', () => {
     expect(nombreSaludo('Piso 4 PT')).toBe('Piso 4 PT');
     expect(nombreSaludo('Yuliana Q - Sebastian R (Bodega 1)')).toBe('Yuliana Q - Sebastian R (Bodega 1)');
     expect(nombreSaludo('ALMACEN 2 digitador')).toBe('ALMACEN 2 digitador');
+    expect(nombreSaludo('Andres Cuartas Lider Planta')).toBe('Andres');
+    expect(nombreSaludo('Edwin Jimenez (Aux Almacen)')).toBe('Edwin');
     expect(nombreSaludo(null)).toBe('Usuario');
   });
 });
