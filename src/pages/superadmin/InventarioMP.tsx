@@ -32,6 +32,10 @@ import {
 } from '@/components/ui/table';
 import { useToast } from '@/hooks/use-toast';
 import EditableCell from '@/components/shared/EditableCell';
+import { formatoCantidad, formatoCosto } from '@/lib/formatoNumero';
+
+/** El Control se guarda como un candado; en pantalla se explica. */
+const formatoControl = (v: unknown) => (String(v ?? '').trim() === '🔒' ? 'Con Control (Almacén)' : String(v ?? ''));
 import {
   Pagination,
   PaginationContent,
@@ -122,13 +126,13 @@ const InventarioMP: React.FC = () => {
   const columns = [
     { key: 'referencia', label: 'Referencia', editable: false },
     { key: 'descripcion', label: 'Descripción', editable: true, type: 'text' as const },
-    { key: 'control', label: 'Control', editable: true, type: 'text' as const },
-    { key: 'cant_alm_mp', label: 'Cant. Almacén', editable: true, type: 'number' as const },
-    { key: 'cant_prov_d', label: 'Cant. Prov D', editable: true, type: 'number' as const },
-    { key: 'cant_prov_r', label: 'Cant. Prov R', editable: true, type: 'number' as const },
-    { key: 'cant_t_mp', label: 'Cant. Total', editable: true, type: 'number' as const },
-    { key: 'costo_u_mp', label: 'Costo Unit.', editable: true, type: 'number' as const },
-    { key: 'costo_t', label: 'Costo Total', editable: true, type: 'number' as const },
+    { key: 'control', label: 'Control', editable: true, type: 'text' as const, formato: formatoControl },
+    { key: 'cant_alm_mp', label: 'Cant. Almacén', editable: true, type: 'number' as const, formato: formatoCantidad },
+    { key: 'cant_prov_d', label: 'Cant. Prov D', editable: true, type: 'number' as const, formato: formatoCantidad },
+    { key: 'cant_prov_r', label: 'Cant. Prov R', editable: true, type: 'number' as const, formato: formatoCantidad },
+    { key: 'cant_t_mp', label: 'Cant. Total', editable: true, type: 'number' as const, formato: formatoCantidad },
+    { key: 'costo_u_mp', label: 'Costo Unit.', editable: true, type: 'number' as const, formato: formatoCantidad },
+    { key: 'costo_t', label: 'Costo Total', editable: true, type: 'number' as const, formato: formatoCosto },
   ];
 
   // Columnas sin ningún dato en todo el inventario (hoy Descripción) quedan ocultas por defecto.
@@ -165,7 +169,7 @@ const InventarioMP: React.FC = () => {
       {/* Controls */}
       <div className="border border-border rounded-xl bg-card/50 px-4 py-4 mb-6">
         <div className="flex items-center gap-4 flex-wrap">
-          <div className="relative flex-1 max-w-md">
+          <div className="relative flex-1 min-w-[260px] max-w-md">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
             <Input
               placeholder="Buscar por referencia..."
@@ -252,10 +256,14 @@ const InventarioMP: React.FC = () => {
                               value={item[col.key as keyof typeof item] as string | number | null}
                               onSave={(value) => handleSave(item.referencia, col.key, value)}
                               type={col.type}
+                              formato={'formato' in col ? col.formato : undefined}
+                              placeholder={col.key === 'control' ? '—' : undefined}
                             />
                           ) : (
                             <span className="font-medium">
-                              {item[col.key as keyof typeof item] as string}
+                              {'formato' in col && item[col.key as keyof typeof item] != null
+                                ? col.formato(item[col.key as keyof typeof item] as string | number)
+                                : (item[col.key as keyof typeof item] as string) ?? (col.key === 'referencia' ? '' : '—')}
                               {col.key === 'referencia' && item.origen === ORIGEN_CREADA && (
                                 <Badge variant="outline" className="ml-2 border-amber-500/40 text-amber-700 dark:text-amber-400" title={item.descripcion ?? undefined}>
                                   {etiquetaNueva(item.costo_u_mp)}

@@ -19,7 +19,7 @@ import { formatQty } from '@/lib/format';
 import type { Familia } from '@/lib/referenciaNueva';
 import { PROV_STATUS_CLASS, PROV_STATUS_LABEL, RONDA_LABEL } from '@/lib/provValidacion';
 import {
-  fetchProvCaptura, fetchProveedores, fetchSesiones, mensajeError, provRpc, subirSoporte, type ProvCapturaRow,
+  fetchProvCaptura, fetchProveedores, fetchAsignaciones, fetchSesiones, mensajeError, provRpc, subirSoporte, type ProvCapturaRow,
 } from '@/hooks/useProveedores';
 
 const fechaCorta = (iso: string | null) => (iso ? iso.split('-').reverse().join('/') : '—');
@@ -57,7 +57,7 @@ const CeldaConteo: React.FC<{
 };
 
 const ConteoProveedores: React.FC = () => {
-  const { role } = useAuth();
+  const { role, user, soloLectura } = useAuth();
   const { inventoryId, isReadOnly } = useInventory();
   const queryClient = useQueryClient();
   const [params, setParams] = useSearchParams();
@@ -75,7 +75,10 @@ const ConteoProveedores: React.FC = () => {
   const [agregar, setAgregar] = useState(false);
 
   const { data: proveedores = [], isLoading: cargandoProv } = useQuery({ queryKey: ['prov', 'catalogo'], queryFn: fetchProveedores });
-  const activos = proveedores.filter((p) => p.activo);
+  // En modo "Ver como" los datos se leen con permisos de superadmin: aquí se filtran como los vería ese líder.
+  const comoLider = soloLectura && role === 'supervisor';
+  const { data: asignaciones = [] } = useQuery({ queryKey: ['prov', 'asignaciones'], queryFn: fetchAsignaciones, enabled: comoLider });
+  const activos = proveedores.filter((p) => p.activo && (!comoLider || asignaciones.some((a) => a.proveedor_id === p.id && a.supervisor_id === user?.id)));
   const proveedor = activos.find((p) => p.id === proveedorId) ?? null;
 
   const { data: sesiones = [] } = useQuery({
@@ -96,7 +99,7 @@ const ConteoProveedores: React.FC = () => {
     const q = texto.trim().toUpperCase();
     return filas.filter((f) => !q || f.referencia.toUpperCase().includes(q) || (f.descripcion ?? '').toUpperCase().includes(q));
   }, [filas, texto]);
-  const verErp = filas.some((f) => f.erp_total !== null);
+  const verErp = !comoLider && filas.some((f) => f.erp_total !== null);
   const refrescar = () => queryClient.invalidateQueries({ queryKey: ['prov'] });
 
   const guardarConteo = (fila: ProvCapturaRow) => async (ronda: number, valor: number) => {

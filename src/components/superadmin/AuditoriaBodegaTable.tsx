@@ -176,7 +176,7 @@ const AuditoriaBodegaTable: React.FC<Props> = ({ bodega, materialType }) => {
   const isSuperadmin = role === 'superadmin';
 
   const queryClient = useQueryClient();
-  const { inventoryId, isReadOnly } = useInventory();
+  const { inventoryId, isReadOnly, motivoSoloLectura } = useInventory();
   const { isExporting, exportAuditoriaBodega } = useExportToExcel();
   const vacias = useColumnasVaciasAuditoria('mppp', inventoryId, materialType);
   const columnas = useColumnas(claveColumnas(`auditoria-${bodega}`, user?.id), COLUMNAS_BODEGA, vacias);
@@ -496,7 +496,7 @@ const AuditoriaBodegaTable: React.FC<Props> = ({ bodega, materialType }) => {
 
   const handleValidateManually = async () => {
     if (!selectedReference || !user) return;
-    if (isReadOnly) { toast.error('Inventario histórico: solo lectura'); return; }
+    if (isReadOnly) { toast.error((motivoSoloLectura ?? 'Solo lectura')); return; }
     setIsSubmitting(true);
     try {
       const qty = parseFloat(validateQuantity);
@@ -562,7 +562,7 @@ const AuditoriaBodegaTable: React.FC<Props> = ({ bodega, materialType }) => {
 
   const handleForceClose = async () => {
     if (!selectedReference || !user) return;
-    if (isReadOnly) { toast.error('Inventario histórico: solo lectura'); return; }
+    if (isReadOnly) { toast.error((motivoSoloLectura ?? 'Solo lectura')); return; }
     if (!forceCloseReason.trim()) { toast.error('Debes ingresar un motivo'); return; }
     setIsSubmitting(true);
     try {
@@ -635,7 +635,7 @@ const AuditoriaBodegaTable: React.FC<Props> = ({ bodega, materialType }) => {
 
   const handleReopen = async () => {
     if (!selectedReference || !user || !inventoryId) return;
-    if (isReadOnly) { toast.error('Inventario histórico: solo lectura'); return; }
+    if (isReadOnly) { toast.error((motivoSoloLectura ?? 'Solo lectura')); return; }
     if (!reopenReason.trim()) { toast.error('Debes ingresar un motivo'); return; }
     if (!(await confirmAdjustment(selectedReference.referencia))) return;
     setIsSubmitting(true);
@@ -661,7 +661,7 @@ const AuditoriaBodegaTable: React.FC<Props> = ({ bodega, materialType }) => {
 
   const handleRevalidate = async (referencia: string, alreadyConfirmed = false) => {
     if (!user || !inventoryId) return;
-    if (isReadOnly) { toast.error('Inventario histórico: solo lectura'); return; }
+    if (isReadOnly) { toast.error((motivoSoloLectura ?? 'Solo lectura')); return; }
     if (!alreadyConfirmed && !(await confirmAdjustment(referencia))) return;
     try {
       const { data: res, error } = await supabase.rpc('revalidate_reference', {
@@ -689,7 +689,7 @@ const AuditoriaBodegaTable: React.FC<Props> = ({ bodega, materialType }) => {
 
   const handleSaveEditedCounts = async () => {
     if (!selectedReference || !user) return;
-    if (isReadOnly) { toast.error('Inventario histórico: solo lectura'); return; }
+    if (isReadOnly) { toast.error((motivoSoloLectura ?? 'Solo lectura')); return; }
     if (!(await confirmAdjustment(selectedReference.referencia))) return;
     setIsSubmitting(true);
     try {
@@ -958,7 +958,7 @@ const AuditoriaBodegaTable: React.FC<Props> = ({ bodega, materialType }) => {
           <Select value={locationFilter} onValueChange={setLocationFilter}>
             <SelectTrigger className="w-[180px]"><SelectValue placeholder="Ubicación" /></SelectTrigger>
             <SelectContent>
-              <SelectItem value="all">Todas las ubicaciones</SelectItem>
+              <SelectItem value="all">Todas las bodegas físicas</SelectItem>
               {locationOptions?.map((loc) => <SelectItem key={loc} value={loc}>{loc}</SelectItem>)}
             </SelectContent>
           </Select>
@@ -978,13 +978,13 @@ const AuditoriaBodegaTable: React.FC<Props> = ({ bodega, materialType }) => {
 
       {/* Barra de estado */}
       <div className="flex items-center justify-between py-2 px-4 bg-muted/30 rounded-lg border border-border">
-        <div className="flex items-center gap-4">
+        <div className="flex items-center gap-2 whitespace-nowrap shrink-0 mr-4">
           <span className="text-sm font-medium">{groupedData.length} referencias</span>
           <span className="text-sm text-muted-foreground">
             ({loadedLocations}{typeof totalLocations === 'number' ? ` de ${totalLocations}` : ''} ubicaciones cargadas)
           </span>
         </div>
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center justify-end gap-3">
           <Button
             variant="outline"
             size="sm"
@@ -1016,7 +1016,7 @@ const AuditoriaBodegaTable: React.FC<Props> = ({ bodega, materialType }) => {
         <ScrollArea className="w-full">
           <div className="min-w-fit">
             <div className="flex items-center bg-muted/50 border-b border-border font-semibold text-sm">
-              <div className="w-[240px] min-w-[240px] px-3 sticky left-0 z-10 bg-card py-3">Referencia</div>
+              <div className="w-[240px] min-w-[240px] px-3 sticky left-0 z-10 bg-muted py-3">Referencia</div>
               {columnas.ve('info') && <div className="w-[50px] min-w-[50px] px-2 py-3">Info</div>}
               {columnas.ve('erp') && <div className="w-[90px] min-w-[90px] px-2 py-3 text-right">ERP {bodega === 'almacen' ? 'Alm' : 'Planta'}</div>}
               {columnas.ve('c1') && <div className="w-[60px] min-w-[60px] px-2 py-3 text-right">C1</div>}

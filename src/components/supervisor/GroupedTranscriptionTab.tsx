@@ -108,7 +108,7 @@ const GroupedTranscriptionTab: React.FC<GroupedTranscriptionTabProps> = ({
   controlFilter = 'all',
 }) => {
   const { user, profile, role } = useAuth();
-  const { inventoryId, isReadOnly } = useInventory();
+  const { inventoryId, isReadOnly, motivoSoloLectura } = useInventory();
   const queryClient = useQueryClient();
   const isMobile = useIsMobile();
   const [quantities, setQuantities] = useState<Record<string, string>>({});
@@ -441,7 +441,7 @@ const GroupedTranscriptionTab: React.FC<GroupedTranscriptionTabProps> = ({
 
   const handleSaveCount = (locationId: string) => {
     if (isReadOnly) {
-      toast.error('Inventario histórico: solo lectura');
+      toast.error((motivoSoloLectura ?? 'Solo lectura'));
       return;
     }
     const value = quantities[locationId];
@@ -666,18 +666,6 @@ const GroupedTranscriptionTab: React.FC<GroupedTranscriptionTabProps> = ({
       {/* Diagnostic Panel - Only for admins */}
       {canShowDiagnostic && (
         <Collapsible open={showDiagnostic} onOpenChange={setShowDiagnostic}>
-          <div className="flex justify-end">
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button variant="ghost" size="icon" aria-label="Más opciones"><MoreHorizontal className="w-4 h-4" /></Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
-                <DropdownMenuItem onSelect={() => setShowDiagnostic(v => !v)}>
-                  <Bug className="w-4 h-4 mr-2" />{showDiagnostic ? 'Ocultar diagnóstico' : 'Diagnóstico'}
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
-          </div>
           <CollapsibleContent className="mt-3 p-4 border rounded-lg bg-muted/30 space-y-4">
             {/* Debug Info */}
             <div className="grid grid-cols-2 md:grid-cols-4 gap-2 text-sm">
@@ -797,6 +785,8 @@ const GroupedTranscriptionTab: React.FC<GroupedTranscriptionTabProps> = ({
             variant="default" 
             size="sm" 
             onClick={() => setAddLocationOpen(true)}
+            disabled={isReadOnly}
+            title={isReadOnly ? motivoSoloLectura ?? undefined : undefined}
           >
             <Plus className="w-4 h-4 mr-2" />
             Agregar Referencia
@@ -813,7 +803,8 @@ const GroupedTranscriptionTab: React.FC<GroupedTranscriptionTabProps> = ({
             variant="outline" 
             size="sm" 
             onClick={handleValidateContados}
-            disabled={isRefreshing}
+            disabled={isRefreshing || isReadOnly}
+            title={isReadOnly ? motivoSoloLectura ?? undefined : undefined}
           >
             <CheckCircle2 className={`w-4 h-4 mr-2 ${isRefreshing ? 'animate-spin' : ''}`} />
             Validar Contados
@@ -827,6 +818,18 @@ const GroupedTranscriptionTab: React.FC<GroupedTranscriptionTabProps> = ({
             <RefreshCw className={`w-4 h-4 mr-2 ${isRefreshing ? 'animate-spin' : ''}`} />
             Actualizar
           </Button>
+          {canShowDiagnostic && (
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="ghost" size="sm" className="px-2" aria-label="Más opciones"><MoreHorizontal className="w-4 h-4" /></Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem onSelect={() => setShowDiagnostic(v => !v)}>
+                  <Bug className="w-4 h-4 mr-2" />{showDiagnostic ? 'Ocultar diagnóstico' : 'Diagnóstico'}
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          )}
         </div>
       </div>
 
@@ -904,7 +907,7 @@ const GroupedTranscriptionTab: React.FC<GroupedTranscriptionTabProps> = ({
                               {loc.metodo_conteo ? ` · ${textoMetodo(loc.metodo_conteo, loc.lio_conteo)}` : ''}
                             </p>
                             {esPorLios(loc) && (
-                              <LiosHelper lio={Number(loc.lio_conteo)} disabled={isSaving} onUnidades={(u) => setQuantities(prev => ({ ...prev, [loc.id]: String(u) }))} />
+                              <LiosHelper lio={Number(loc.lio_conteo)} disabled={isSaving || isReadOnly} onUnidades={(u) => setQuantities(prev => ({ ...prev, [loc.id]: String(u) }))} />
                             )}
                             <Input
                               type="number"
@@ -918,13 +921,14 @@ const GroupedTranscriptionTab: React.FC<GroupedTranscriptionTabProps> = ({
                                 [loc.id]: e.target.value
                               }))}
                               onKeyDown={(e) => handleKeyDown(e, loc.id)}
-                              disabled={isSaving}
+                              disabled={isSaving || isReadOnly}
                             />
                             <Button
                               size="sm"
                               variant="ghost"
                               onClick={() => handleSaveCount(loc.id)}
-                              disabled={isSaving || !quantities[loc.id]}
+                              disabled={isSaving || isReadOnly || !quantities[loc.id]}
+                              title={isReadOnly ? motivoSoloLectura ?? undefined : undefined}
                             >
                               {isSaving ? (
                                 <Loader2 className="w-4 h-4 animate-spin" />
@@ -974,7 +978,7 @@ const GroupedTranscriptionTab: React.FC<GroupedTranscriptionTabProps> = ({
                               <td className="p-2">
                                 <div className="flex items-center gap-1">
                                 {esPorLios(loc) && (
-                                  <LiosHelper lio={Number(loc.lio_conteo)} disabled={isSaving} onUnidades={(u) => setQuantities(prev => ({ ...prev, [loc.id]: String(u) }))} />
+                                  <LiosHelper lio={Number(loc.lio_conteo)} disabled={isSaving || isReadOnly} onUnidades={(u) => setQuantities(prev => ({ ...prev, [loc.id]: String(u) }))} />
                                 )}
                                 <Input
                                   type="number"
@@ -988,7 +992,7 @@ const GroupedTranscriptionTab: React.FC<GroupedTranscriptionTabProps> = ({
                                     [loc.id]: e.target.value
                                   }))}
                                   onKeyDown={(e) => handleKeyDown(e, loc.id)}
-                                  disabled={isSaving}
+                                  disabled={isSaving || isReadOnly}
                                 />
                                 </div>
                               </td>
@@ -997,7 +1001,8 @@ const GroupedTranscriptionTab: React.FC<GroupedTranscriptionTabProps> = ({
                                   size="sm"
                                   variant="ghost"
                                   onClick={() => handleSaveCount(loc.id)}
-                                  disabled={isSaving || !quantities[loc.id]}
+                                  disabled={isSaving || isReadOnly || !quantities[loc.id]}
+                              title={isReadOnly ? motivoSoloLectura ?? undefined : undefined}
                                 >
                                   {isSaving ? (
                                     <Loader2 className="w-4 h-4 animate-spin" />

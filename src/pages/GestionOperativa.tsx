@@ -8,6 +8,7 @@ import RoundSelectorCards from '@/components/shared/RoundSelectorCards';
 import { Link } from 'react-router-dom';
 import { Truck } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/card';
+import { bodegaDeRol, nombreBodega } from '@/lib/verComo';
 
 const GestionOperativa: React.FC = () => {
   const { role, user } = useAuth();
@@ -18,9 +19,8 @@ const GestionOperativa: React.FC = () => {
   const subtitle = React.useMemo(() => {
     switch (role) {
       case 'admin_mp':
-        return 'Materia Prima';
       case 'admin_pp':
-        return 'Producto en Proceso';
+        return nombreBodega(bodegaDeRol(role));
       case 'superadmin':
         return undefined;
       default:
@@ -28,16 +28,33 @@ const GestionOperativa: React.FC = () => {
     }
   }, [role]);
 
-  // ¿El supervisor tiene pisos de PT asignados?
+  // Pisos de PT: los del inventario (admins) o los del líder en cualquier inventario (así se reconoce a un líder de PT
+  // aunque en este inventario todavía no le hayan asignado piso).
   const { data: ptFloors = 0 } = useQuery({
     queryKey: ['pt-floors-count', user?.id, inventoryId, isSupervisor],
     enabled: !!user?.id && !!inventoryId,
     queryFn: async () => {
       let query = supabase
         .from('pt_floor_assignments')
+        .select('id', { count: 'exact', head: true });
+      query = isSupervisor ? query.eq('supervisor_id', user!.id) : query.eq('inventory_id', inventoryId!);
+      const { count, error } = await query;
+      if (error) throw error;
+      return count ?? 0;
+    },
+  });
+
+  // Ubicaciones PT del inventario que ve este usuario (el líder, solo las suyas).
+  const { data: ptLocations = 0 } = useQuery({
+    queryKey: ['pt-locations-count', user?.id, inventoryId, isSupervisor],
+    enabled: !!user?.id && !!inventoryId,
+    queryFn: async () => {
+      let query = supabase
+        .from('pt_locations')
         .select('id', { count: 'exact', head: true })
-        .eq('inventory_id', inventoryId!);
-      if (isSupervisor) query = query.eq('supervisor_id', user!.id);
+        .eq('inventory_id', inventoryId!)
+        .eq('activo', true);
+      if (isSupervisor) query = query.eq('assigned_supervisor_id', user!.id);
       const { count, error } = await query;
       if (error) throw error;
       return count ?? 0;
@@ -76,21 +93,23 @@ const GestionOperativa: React.FC = () => {
   });
   const showProv = role === 'superadmin' || provCount > 0;
 
-  const showPt = ptFloors > 0;
+  // PT: siempre para el superadmin; para los demás, si tienen pisos o ubicaciones PT.
+  const showPt = role === 'superadmin' || ptFloors > 0 || ptLocations > 0;
   const showMpPp = !isSupervisor || mpppLocations > 0 || (!showPt && !showProv);
+  const tituloMpPp = bodegaDeRol(role) ? nombreBodega(bodegaDeRol(role)) : 'Almacén / Planta (MP y PP)';
 
   return (
     <AppLayout
       title="Gestión Operativa"
       subtitle={subtitle}
-      showBackButton={true}
+      showBackButton={!isSupervisor}
       backPath="/dashboard"
     >
       <div className="space-y-8">
         {showMpPp && (
           <section className="space-y-4">
             <div>
-              <h2 className="text-xl font-semibold text-foreground">Almacén / Planta (MP y PP)</h2>
+              <h2 className="text-xl font-semibold text-foreground">{tituloMpPp}</h2>
               <p className="text-muted-foreground">
                 {isSupervisor
                   ? 'Transcribe los conteos para tus ubicaciones asignadas'
@@ -111,7 +130,13 @@ const GestionOperativa: React.FC = () => {
                   : 'Gestiona y transcribe conteos de producto terminado'}
               </p>
             </div>
-            <RoundSelectorCards basePath="/gestion-operativa/pt/conteo" />
+            {ptLocations > 0 ? (
+              <RoundSelectorCards basePath="/gestion-operativa/pt/conteo" />
+            ) : (
+              <p className="rounded-xl border border-dashed border-border bg-muted/30 p-6 text-sm text-muted-foreground">
+                {isSupervisor ? 'Aún no hay ubicaciones PT asignadas' : 'Aún no hay ubicaciones PT cargadas'}
+              </p>
+            )}
           </section>
         )}
 

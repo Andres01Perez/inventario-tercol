@@ -28,6 +28,9 @@ import { Card, CardContent } from '@/components/ui/card';
 import { useInventory } from '@/contexts/InventoryContext';
 import InventorySelector from '@/components/shared/InventorySelector';
 import ReadOnlyBanner from '@/components/shared/ReadOnlyBanner';
+import { VerComoBar, VerComoButton } from '@/components/layout/VerComo';
+import { bodegaDeRol, etiquetaRol, nombreBodega, nombreSaludo } from '@/lib/verComo';
+import { filtroMaestraBodega, filtroMaestraPropia } from '@/lib/bodegaAuditoria';
 
 const UnifiedDashboard: React.FC = () => {
   const { profile, role, signOut } = useAuth();
@@ -40,14 +43,14 @@ const UnifiedDashboard: React.FC = () => {
     switch (role) {
       case 'admin_mp':
         return {
-          label: 'Materia Prima',
+          label: etiquetaRol('admin_mp'),
           icon: Package,
           colorClass: 'text-orange-500',
           bgClass: 'bg-orange-500/10',
         };
       case 'admin_pp':
         return {
-          label: 'Producto en Proceso',
+          label: etiquetaRol('admin_pp'),
           icon: Boxes,
           colorClass: 'text-emerald-500',
           bgClass: 'bg-emerald-500/10',
@@ -79,7 +82,7 @@ const UnifiedDashboard: React.FC = () => {
   const IconComponent = roleConfig.icon;
 
   // Fetch statistics with optimized staleTime for concurrent users
-  const { data: stats } = useQuery({
+  const { data: stats, isLoading: isLoadingStats } = useQuery({
     queryKey: ['unified-stats', profile?.id, role, inventoryId],
     staleTime: 30 * 1000, // 30 seconds - reduce unnecessary refetches
     queryFn: async () => {
@@ -101,51 +104,46 @@ const UnifiedDashboard: React.FC = () => {
       }
 
       if (role === 'admin_mp' || role === 'admin_pp') {
-        const isAdminMP = role === 'admin_mp';
-        let refQuery = supabase
+        // Todo se calcula sobre su bodega de auditoría (Almacén o Planta).
+        const bodega = bodegaDeRol(role)!;
+        const { count: refCount } = await supabase
           .from('inventory_master')
           .select('referencia', { count: 'exact', head: true })
-          .eq('inventory_id', inventoryId!);
-        if (isAdminMP) {
-          refQuery = refQuery.not('control', 'is', null);
-        } else {
-          refQuery = refQuery.is('control', null);
-        }
-        const { count: refCount } = await refQuery;
-
-        const { data: locationsWithSupervisors } = await supabase
-          .from('locations')
-          .select('assigned_supervisor_id, inventory_master!inner(control)')
           .eq('inventory_id', inventoryId!)
-          .not('assigned_supervisor_id', 'is', null);
-        
-        const relevantLocations = locationsWithSupervisors?.filter(l => {
-          const inv = l.inventory_master as any;
-          return isAdminMP ? inv.control !== null : inv.control === null;
-        }) || [];
-        const uniqueSupervisors = new Set(relevantLocations.map(l => l.assigned_supervisor_id));
+          .or(filtroMaestraPropia(bodega));
 
-        const { count: locationsCount } = await supabase
-          .from('locations')
-          .select('id', { count: 'exact', head: true })
-          .eq('inventory_id', inventoryId!);
+        // Ubicaciones de su bodega; las que aún no tienen bodega cuentan por su referencia.
+        const ubicaciones: { assigned_supervisor_id: string | null; bodega: string | null; material_type: string | null; control: string | null; bodega_round: number | null; master_reference: string | null }[] = [];
+        for (let from = 0; ; from += 1000) {
+          const { data: page, error } = await supabase
+            .from('locations_bodega_view')
+            .select('assigned_supervisor_id, bodega, material_type, control, bodega_round, master_reference')
+            .eq('inventory_id', inventoryId!)
+            .or(filtroMaestraBodega(bodega))
+            .range(from, from + 999);
+          if (error) throw error;
+          ubicaciones.push(...(page ?? []));
+          if (!page || page.length < 1000) break;
+        }
+        const propias = ubicaciones.filter((l) => (l.bodega ? l.bodega === bodega : l.material_type === 'MP' ? bodega === 'almacen' : true));
+        const lideres = new Set(propias.map((l) => l.assigned_supervisor_id).filter(Boolean));
+        // Diferencias: referencias que no cuadraron en el primer conteo y pasaron a otra ronda.
+        const enDiferencia = new Set(propias.filter((l) => (l.bodega_round ?? 1) >= 2).map((l) => l.master_reference));
 
-        // Referencias de su bodega de auditoría con saldo ERP y sin ninguna ubicación
-        let sinQuery = supabase
+        const { count: sinUbicacion } = await supabase
           .from('inventory_master')
           .select('referencia, locations(id)', { count: 'exact', head: true })
           .eq('inventory_id', inventoryId!)
           .gt('cant_total_erp', 0)
-          .is('locations', null);
-        sinQuery = isAdminMP ? sinQuery.or('material_type.eq.MP,control.not.is.null') : sinQuery.or('material_type.eq.MP,control.is.null');
-        const { count: sinUbicacion } = await sinQuery;
+          .is('locations', null)
+          .or(filtroMaestraPropia(bodega));
 
         return {
           sinUbicacion: sinUbicacion || 0,
           referencias: refCount || 0,
-          supervisores: uniqueSupervisors.size,
-          ubicaciones: locationsCount || 0,
-          diferencias: 0,
+          supervisores: lideres.size,
+          ubicaciones: propias.length,
+          diferencias: enDiferencia.size,
         };
       }
 
@@ -210,14 +208,15 @@ const UnifiedDashboard: React.FC = () => {
   });
 
 
-  // El líder entra directo a su ronda activa con pendientes (una vez por sesión, para que pueda volver al inicio).
+  // El líder no usa el menú: entra a su ronda activa con pendientes (la primera vez de la sesión) o a Gestión Operativa.
   useEffect(() => {
-    if (role !== 'supervisor' || !stats || !stats.total) return;
-    if (sessionStorage.getItem('tercol.lider.entrada') === '1') return;
-    const ronda = stats.pendingC1 ? 1 : stats.pendingC2 ? 2 : null;
-    sessionStorage.setItem('tercol.lider.entrada', '1');
-    navigate(ronda ? `/gestion-operativa/conteo/${ronda}` : '/gestion-operativa');
-  }, [role, stats, navigate]);
+    if (role !== 'supervisor' || !stats) return;
+    const clave = `tercol.lider.entrada.${profile?.id ?? ''}`;
+    let yaEntro = false;
+    try { yaEntro = sessionStorage.getItem(clave) === '1'; sessionStorage.setItem(clave, '1'); } catch { /* sin almacenamiento */ }
+    const ronda = yaEntro ? null : stats.pendingC1 ? 1 : stats.pendingC2 ? 2 : null;
+    navigate(ronda ? `/gestion-operativa/conteo/${ronda}` : '/gestion-operativa', { replace: true });
+  }, [role, stats, navigate, profile?.id]);
 
   // Stats display based on role
   const statsDisplay = useMemo(() => {
@@ -232,9 +231,10 @@ const UnifiedDashboard: React.FC = () => {
     if (role === 'admin_mp' || role === 'admin_pp') {
       const isAdminMP = role === 'admin_mp';
       return [
-        { label: 'Referencias Cargadas', value: stats?.referencias || 0, icon: isAdminMP ? Package : Boxes, color: `${roleConfig.bgClass} ${roleConfig.colorClass}` },
-        { label: 'Supervisores Asignados', value: stats?.supervisores || 0, icon: Users, color: 'bg-blue-500/10 text-blue-500' },
-        { label: 'Ubicaciones Configuradas', value: stats?.ubicaciones || 0, icon: MapPin, color: 'bg-amber-500/10 text-amber-500' },
+        { label: 'Referencias', value: stats?.referencias || 0, icon: isAdminMP ? Package : Boxes, color: `${roleConfig.bgClass} ${roleConfig.colorClass}` },
+        { label: 'Líderes asignados', value: stats?.supervisores || 0, icon: Users, color: 'bg-blue-500/10 text-blue-500' },
+        { label: 'Ubicaciones', value: stats?.ubicaciones || 0, icon: MapPin, color: 'bg-amber-500/10 text-amber-500' },
+        { label: 'Referencias sin ubicación', value: stats?.sinUbicacion || 0, icon: AlertCircle, color: 'bg-orange-500/10 text-orange-500' },
         { label: 'Diferencias', value: stats?.diferencias || 0, icon: BarChart3, color: 'bg-destructive/10 text-destructive' },
       ];
     }
@@ -508,7 +508,7 @@ const UnifiedDashboard: React.FC = () => {
                 <h3 className="text-xl font-bold text-foreground">{action.label}</h3>
                 <p className="text-muted-foreground mt-1">{action.description}</p>
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-col items-center gap-2">
                 {action.badge !== undefined && action.badge > 0 && (
                   <Badge variant="secondary" className={`${action.bgColor} ${action.iconColor}`}>
                     {action.badge} {action.badgeLabel || ''}
@@ -532,16 +532,14 @@ const UnifiedDashboard: React.FC = () => {
           <div className={`p-3 rounded-xl ${action.bgColor} ${action.iconColor} ${!action.disabled && action.hoverBg} ${!action.disabled && 'group-hover:text-white'} transition-colors`}>
             <action.icon className="w-6 h-6" />
           </div>
-          <div className="flex-1">
-            <div className="flex items-center gap-2">
-              <p className="font-medium text-foreground">{action.label}</p>
-              {action.badge !== undefined && action.badge > 0 && (
-                <Badge variant="secondary" className={`${action.bgColor} ${action.iconColor}`}>
-                  {action.badge}{action.badgeLabel ? ` ${action.badgeLabel}` : ''}
-                </Badge>
-              )}
-            </div>
+          <div className="flex-1 min-w-0">
+            <p className="font-medium text-foreground whitespace-nowrap overflow-hidden text-ellipsis">{action.label}</p>
             <p className="text-sm text-muted-foreground">{action.description}</p>
+            {action.badge !== undefined && action.badge > 0 && (
+              <Badge variant="secondary" className={`mt-2 w-full justify-center ${action.bgColor} ${action.iconColor}`}>
+                {action.badge}{action.badgeLabel ? ` ${action.badgeLabel}` : ''}
+              </Badge>
+            )}
             {action.disabled && <p className="text-xs text-muted-foreground italic mt-1">Próximamente</p>}
           </div>
         </div>
@@ -551,6 +549,7 @@ const UnifiedDashboard: React.FC = () => {
 
   return (
     <div className="min-h-screen bg-background">
+      <VerComoBar />
       {/* Header */}
       <header className="border-b border-border bg-card">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -569,6 +568,7 @@ const UnifiedDashboard: React.FC = () => {
               <div className="hidden md:block">
                 <InventorySelector />
               </div>
+              <VerComoButton />
               <div className="text-right hidden sm:block">
                 <p className="text-sm font-medium text-foreground">{profile?.full_name || 'Usuario'}</p>
                 <p className="text-xs text-muted-foreground">{profile?.email}</p>
@@ -591,17 +591,32 @@ const UnifiedDashboard: React.FC = () => {
           {/* Welcome */}
           <div>
             <h2 className="text-2xl font-bold text-foreground">
-              Hola, {profile?.full_name?.split(' ')[0] || 'Usuario'}
+              Hola, {nombreSaludo(profile?.full_name)}
             </h2>
             <p className="text-muted-foreground">
-              {role === 'supervisor' 
-                ? 'Selecciona una opción para gestionar el inventario'
+              {role === 'supervisor'
+                ? 'Abriendo tus conteos…'
                 : role === 'superadmin'
                   ? 'Control total del sistema de auditoría de inventario'
-                  : `Gestiona el inventario de ${roleConfig.label} y supervisa el proceso de auditoría`
+                  : role === 'visualizador'
+                    ? 'Consulta el avance y los resultados de la auditoría'
+                    : `Gestiona el inventario de ${nombreBodega(bodegaDeRol(role))} y supervisa el proceso de auditoría`
               }
             </p>
           </div>
+          {(role === 'admin_mp' || role === 'admin_pp') && (
+            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3" data-testid="indicadores-admin">
+              {statsDisplay.map((stat) => (
+                <div key={stat.label} className="glass-card flex items-center gap-3 p-4">
+                  <div className={`p-2 rounded-lg shrink-0 ${stat.color}`}><stat.icon className="w-5 h-5" /></div>
+                  <div className="min-w-0">
+                    <p className="text-2xl font-bold text-foreground leading-tight">{isLoadingStats ? '…' : Number(stat.value).toLocaleString('es-CO')}</p>
+                    <p className="text-xs text-muted-foreground">{stat.label}</p>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
           {/* Quick Actions - Categorized */}
           <div className="space-y-6">
             {actionCategories.map((category) => (

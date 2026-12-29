@@ -21,6 +21,10 @@ interface InventoryContextType {
   inventories: Inventory[];
   /** true cuando se está mirando un inventario cerrado (histórico) */
   isReadOnly: boolean;
+  /** true solo cuando se mira un inventario cerrado (no en modo "Ver como") */
+  esHistorico: boolean;
+  /** Por qué no se puede escribir: inventario histórico o modo "Ver como". */
+  motivoSoloLectura: string | null;
   /** Solo el superadmin puede cambiar de inventario */
   canSwitch: boolean;
   loading: boolean;
@@ -39,7 +43,7 @@ export const useInventory = (): InventoryContextType => {
 };
 
 export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const { user, role, roleLoading } = useAuth();
+  const { user, role, roleLoading, soloLectura } = useAuth();
   const queryClient = useQueryClient();
   const isSuperadmin = role === 'superadmin';
   const canSwitchInventory = isSuperadmin || role === 'visualizador';
@@ -113,7 +117,11 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     activeInventoryId,
     inventory,
     inventories,
-    isReadOnly: !!inventoryId && inventoryId !== activeInventoryId,
+    isReadOnly: soloLectura || (!!inventoryId && inventoryId !== activeInventoryId),
+    esHistorico: !!inventoryId && inventoryId !== activeInventoryId,
+    motivoSoloLectura: soloLectura
+      ? 'Modo Ver como'
+      : !!inventoryId && inventoryId !== activeInventoryId ? 'Inventario histórico: solo lectura' : null,
     canSwitch: canSwitchInventory,
     loading: isLoading || roleLoading,
     setSelectedInventoryId,

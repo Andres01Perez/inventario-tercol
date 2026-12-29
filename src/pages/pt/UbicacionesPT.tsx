@@ -3,7 +3,6 @@ import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import AppLayout from '@/components/layout/AppLayout';
 import ReadOnlyBanner from '@/components/shared/ReadOnlyBanner';
-import InventorySelector from '@/components/shared/InventorySelector';
 import PtLocationsImport from '@/components/pt/PtLocationsImport';
 import SupervisorSelect from '@/components/shared/SupervisorSelect';
 import { useInventory } from '@/contexts/InventoryContext';
@@ -193,27 +192,9 @@ const UbicacionesPT: React.FC = () => {
             <Badge variant="outline">{locations.length} ubicaciones</Badge>
             <Badge variant="outline">{pisos.length} pisos</Badge>
           </div>
-          <div className="flex items-center gap-3">
-            <InventorySelector />
-            <Dialog open={importOpen} onOpenChange={setImportOpen}>
-              <DialogTrigger asChild>
-                <Button>
-                  <Upload className="w-4 h-4 mr-2" />
-                  Importar ubicaciones
-                </Button>
-              </DialogTrigger>
-              <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
-                <DialogHeader>
-                  <DialogTitle>Importar ubicaciones PT</DialogTitle>
-                </DialogHeader>
-                <PtLocationsImport
-                  onSuccess={() => {
-                    refetch();
-                  }}
-                />
-              </DialogContent>
-            </Dialog>
-          </div>
+          <p className="text-sm text-muted-foreground">
+            Para cargar ubicaciones PT usa <strong>Importar</strong> en la pestaña Ubicaciones (hoja "Producto terminado").
+          </p>
         </div>
 
         <ReadOnlyBanner />
@@ -257,8 +238,8 @@ const UbicacionesPT: React.FC = () => {
                       <TableRow>
                         <TableHead>Piso</TableHead>
                         <TableHead>Referencia</TableHead>
-                        <TableHead>Prodc</TableHead>
-                        <TableHead>Ubic</TableHead>
+                        <TableHead>Producción</TableHead>
+                        <TableHead>Ubicación</TableHead>
                         <TableHead>Línea</TableHead>
                         <TableHead className="text-right">U.E</TableHead>
                         <TableHead>Líder de conteo</TableHead>

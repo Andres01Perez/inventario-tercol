@@ -11,9 +11,6 @@ import {
   Users, 
   Search, 
   RefreshCw,
-  CheckCircle,
-  Package,
-  Boxes,
   X
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -38,6 +35,11 @@ import {
 import { useToast } from '@/hooks/use-toast';
 import { useDebounce } from '@/hooks/useDebounce';
 import SupervisorSelect from '@/components/shared/SupervisorSelect';
+import { useSoloLectura } from '@/components/shared/SoloLectura';
+import { usePuntosConteo } from '@/hooks/usePuntosConteo';
+import { useSubcategorias } from '@/hooks/useSubcategorias';
+import { bodegaDeRol, etiquetaRol, nombreBodega } from '@/lib/verComo';
+import { filtroUbicacionesBodega } from '@/lib/bodegaAuditoria';
 import { useSupervisors } from '@/hooks/useSupervisors';
 import {
   Pagination,
@@ -57,62 +59,49 @@ interface LocationWithReference {
   id: string;
   master_reference: string;
   subcategoria: string | null;
-  observaciones: string | null;
   location_name: string | null;
-  location_detail: string | null;
   punto_referencia: string | null;
   metodo_conteo: string | null;
   lio_conteo?: number | null;
   assigned_supervisor_id: string | null;
-  assigned_admin_id: string | null;
   bodega: Bodega | null;
   material_type: 'MP' | 'PP';
-  control: string | null;
 }
 
-interface NoLocationRow {
-  kind: 'no-location';
-  master_reference: string;
-  material_type: 'MP' | 'PP';
-  control: string | null;
-}
-
-type ResponsablesRow = LocationWithReference | NoLocationRow;
+type ResponsablesRow = LocationWithReference;
 
 const GestionResponsables: React.FC = () => {
-  const { profile, role } = useAuth();
+  const { role } = useAuth();
   const { inventoryId } = useInventory();
+  const { bloqueado, motivo } = useSoloLectura();
   const navigate = useNavigate();
   const { toast } = useToast();
   const queryClient = useQueryClient();
-  
+
   // Selection state
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [bulkSupervisorId, setBulkSupervisorId] = useState<string | null>(null);
-  
+
   // Filter states
   const [searchTerm, setSearchTerm] = useState('');
   const [currentPage, setCurrentPage] = useState(1);
   const [filterTipo, setFilterTipo] = useState<string>('all');
   const [filterSubcategoria, setFilterSubcategoria] = useState('');
-  const [filterUbicacion, setFilterUbicacion] = useState('');
-  const [filterObservacion, setFilterObservacion] = useState('');
+  const [filterBodegaFisica, setFilterBodegaFisica] = useState<string>('all');
+  const [filterPunto, setFilterPunto] = useState<string>('all');
   const [filterSupervisor, setFilterSupervisor] = useState<string>('all');
-  const [filterPuntoReferencia, setFilterPuntoReferencia] = useState<string>('all');
   const [filterBodega, setFilterBodega] = useState<string>('all');
   const [pageSize, setPageSize] = useState(500);
 
   const isSuperadmin = role === 'superadmin';
   const isAdminMP = role === 'admin_mp';
-  const isAdminPP = role === 'admin_pp';
-  
-  const adminTypeLabel = isSuperadmin 
-    ? 'MP y PP' 
-    : isAdminMP ? 'Materia Prima' : 'Producto en Proceso';
-  const AdminIcon = isSuperadmin ? Package : isAdminMP ? Package : Boxes;
+  /** Bodega de auditoría del admin (null para el superadmin, que ve las dos). */
+  const miBodega = bodegaDeRol(role);
+
+  const adminTypeLabel = nombreBodega(miBodega);
   const adminColorClass = isSuperadmin ? 'text-primary' : isAdminMP ? 'text-orange-500' : 'text-emerald-500';
   const adminBgClass = isSuperadmin ? 'bg-primary/10' : isAdminMP ? 'bg-orange-500/10' : 'bg-emerald-500/10';
-  const adminRoleLabel = isSuperadmin ? 'Superadmin' : isAdminMP ? 'Admin MP' : 'Admin PP';
+  const adminRoleLabel = etiquetaRol(role);
 
   // Debounce search term for better performance
   const debouncedSearchTerm = useDebounce(searchTerm, 300);
@@ -120,255 +109,72 @@ const GestionResponsables: React.FC = () => {
   // Clear selection when filters change
   useEffect(() => {
     setSelectedIds(new Set());
-  }, [debouncedSearchTerm, filterTipo, filterSubcategoria, filterUbicacion, filterObservacion, filterSupervisor, filterPuntoReferencia, filterBodega, currentPage, pageSize]);
+  }, [debouncedSearchTerm, filterTipo, filterSubcategoria, filterBodegaFisica, filterPunto, filterSupervisor, filterBodega, currentPage, pageSize]);
 
   // Use cached supervisors hook
   const { data: supervisors } = useSupervisors();
+  const { bodegas: bodegasCatalogo, puntosDe } = usePuntosConteo();
+  const { data: subcategorias = [] } = useSubcategorias(inventoryId);
 
-  // Map material type to the admin that owns the bucket (MP → admin_mp, PP → admin_pp)
-  // and resolve the bodega of every location from its assigned_admin_id.
-  const { data: adminBodega } = useQuery({
-    queryKey: ['admin-bodega-map'],
-    queryFn: async () => {
-      const { data: roles, error } = await supabase
-        .from('user_roles')
-        .select('user_id, role')
-        .in('role', ['admin_mp', 'admin_pp']);
-      if (error) throw error;
-      const byRole = new Map<string, string>();
-      const byUser = new Map<string, Bodega>();
-      const mpIds: string[] = [];
-      const ppIds: string[] = [];
-      roles?.forEach((r) => {
-        if (!byRole.has(r.role)) byRole.set(r.role, r.user_id);
-        const bodega: Bodega = r.role === 'admin_mp' ? 'almacen' : 'planta';
-        byUser.set(r.user_id, bodega);
-        (r.role === 'admin_mp' ? mpIds : ppIds).push(r.user_id);
-      });
-      return { byRole, byUser, mpIds, ppIds };
-    },
-    staleTime: 5 * 60 * 1000,
-    enabled: !!role,
-  });
-
-  const hasActiveFilters = filterTipo !== 'all' || filterSubcategoria || filterUbicacion || filterObservacion || filterSupervisor !== 'all' || filterPuntoReferencia !== 'all' || filterBodega !== 'all';
+  const hasActiveFilters = filterTipo !== 'all' || filterSubcategoria || filterBodegaFisica !== 'all' || filterPunto !== 'all' || filterSupervisor !== 'all' || filterBodega !== 'all';
 
   const clearFilters = () => {
     setFilterTipo('all');
     setFilterSubcategoria('');
-    setFilterUbicacion('');
-    setFilterObservacion('');
+    setFilterBodegaFisica('all');
+    setFilterPunto('all');
     setFilterSupervisor('all');
-    setFilterPuntoReferencia('all');
     setFilterBodega('all');
     setCurrentPage(1);
   };
 
-  // OPTIMIZED: Use RPC function for filter options (single efficient query)
-  const { data: filterOptions } = useQuery({
-    queryKey: ['filter-options-rpc', role, inventoryId],
-    queryFn: async () => {
-      // Use optimized SQL function that returns only distinct values
-      const materialType = isAdminMP ? 'MP' : isAdminPP ? 'PP' : null;
-      const { data, error } = await supabase.rpc('get_filter_options', {
-        _material_type: materialType,
-        _inventory_id: inventoryId!,
-      });
-      
-      if (error) {
-        console.error('Error fetching filter options:', error);
-        // Fallback to direct query if RPC fails
-        const { data: fallbackData } = await supabase
-          .from('locations')
-          .select('subcategoria, location_name, observaciones, punto_referencia')
-          .eq('inventory_id', inventoryId!);
-        
-        const subcategorias = new Set<string>();
-        const ubicaciones = new Set<string>();
-        const observaciones = new Set<string>();
-        const puntosReferencia = new Set<string>();
-        
-        fallbackData?.forEach(row => {
-          if (row.subcategoria) subcategorias.add(row.subcategoria);
-          if (row.location_name) ubicaciones.add(row.location_name);
-          if (row.observaciones) observaciones.add(row.observaciones);
-          if (row.punto_referencia) puntosReferencia.add(row.punto_referencia);
-        });
-        
-        return {
-          subcategorias: [...subcategorias].sort(),
-          ubicaciones: [...ubicaciones].sort(),
-          observaciones: [...observaciones].sort(),
-          puntosReferencia: [...puntosReferencia].sort(),
-        };
-      }
-      
-      // Cast data to expected shape
-      const typedData = data as {
-        subcategorias: string[] | null;
-        ubicaciones: string[] | null;
-        observaciones: string[] | null;
-        puntos_referencia: string[] | null;
-      };
-      
-      return {
-        subcategorias: (typedData?.subcategorias || []).filter(Boolean),
-        ubicaciones: (typedData?.ubicaciones || []).filter(Boolean),
-        observaciones: (typedData?.observaciones || []).filter(Boolean),
-        puntosReferencia: (typedData?.puntos_referencia || []).filter(Boolean),
-      };
-    },
-    staleTime: 10 * 60 * 1000, // 10 minutes - filter options don't change often
-    gcTime: 30 * 60 * 1000,    // Keep in cache for 30 minutes
-    enabled: !!role && !!inventoryId,
-  });
-
-  // Query from inventory_master so references without locations are visible.
+  // Solo ubicaciones cargadas, una fila por ubicación, con su bodega de auditoría.
   const { data, isLoading, refetch, isFetching } = useQuery({
-    queryKey: ['locations-responsables', role, debouncedSearchTerm, currentPage, pageSize, filterTipo, filterSubcategoria, filterUbicacion, filterObservacion, filterSupervisor, filterPuntoReferencia, filterBodega, inventoryId, adminBodega?.mpIds.join(','), adminBodega?.ppIds.join(',')],
+    queryKey: ['locations-responsables', role, debouncedSearchTerm, currentPage, pageSize, filterTipo, filterSubcategoria, filterBodegaFisica, filterPunto, filterSupervisor, filterBodega, inventoryId],
     queryFn: async () => {
-      const hasLocationFilter = filterSubcategoria || filterUbicacion || filterObservacion || filterSupervisor !== 'all' || filterPuntoReferencia !== 'all' || filterBodega !== 'all';
-      const locationRelation = hasLocationFilter ? 'locations!inner' : 'locations';
-
       let query = supabase
-        .from('inventory_master')
-        .select(`
-          referencia,
-          material_type,
-          control,
-          ${locationRelation}(
-            id,
-            master_reference,
-            subcategoria,
-            observaciones,
-            location_name,
-            location_detail,
-            punto_referencia,
-            metodo_conteo,
-            lio_conteo,
-            assigned_supervisor_id,
-            assigned_admin_id
-          )
-        `, { count: 'exact' })
+        .from('locations_bodega_view')
+        .select('id, master_reference, material_type, subcategoria, location_name, punto_referencia, metodo_conteo, lio_conteo, assigned_supervisor_id, bodega', { count: 'exact' })
         .eq('inventory_id', inventoryId!);
 
-      // Role-based filtering on the reference bucket
-      if (!isSuperadmin && isAdminMP) {
-        query = query.not('control', 'is', null).eq('material_type', 'MP');
-      }
-      if (!isSuperadmin && isAdminPP) {
-        query = query.eq('material_type', 'PP');
-      }
+      // Cada admin ve las ubicaciones de su bodega de auditoría; las que aún no tienen bodega, por su referencia.
+      if (miBodega) query = query.or(filtroUbicacionesBodega(miBodega));
 
-      // Filter by material type
-      if (filterTipo === 'MP' || filterTipo === 'PP') {
-        query = query.eq('material_type', filterTipo);
-      }
+      if (filterTipo === 'MP' || filterTipo === 'PP') query = query.eq('material_type', filterTipo);
+      if (debouncedSearchTerm) query = query.ilike('master_reference', `%${debouncedSearchTerm}%`);
+      if (filterSubcategoria) query = query.ilike('subcategoria', filterSubcategoria);
+      if (filterBodegaFisica !== 'all') query = query.ilike('location_name', filterBodegaFisica);
+      if (filterPunto !== 'all') query = query.ilike('punto_referencia', filterPunto);
+      if (filterSupervisor === 'unassigned') query = query.is('assigned_supervisor_id', null);
+      else if (filterSupervisor !== 'all') query = query.eq('assigned_supervisor_id', filterSupervisor);
+      if (isSuperadmin && filterBodega === 'sin-bodega') query = query.is('bodega', null);
+      else if (isSuperadmin && filterBodega !== 'all') query = query.eq('bodega', filterBodega);
 
-      // Search by reference (use debounced value)
-      if (debouncedSearchTerm) {
-        query = query.ilike('referencia', `%${debouncedSearchTerm}%`);
-      }
-
-      // Filter by subcategoria
-      if (filterSubcategoria) {
-        query = query.ilike('locations.subcategoria', `%${filterSubcategoria}%`);
-      }
-
-      // Filter by location name
-      if (filterUbicacion) {
-        query = query.ilike('locations.location_name', `%${filterUbicacion}%`);
-      }
-
-      // Filter by observaciones
-      if (filterObservacion) {
-        query = query.ilike('locations.observaciones', `%${filterObservacion}%`);
-      }
-
-      // Filter by supervisor
-      if (filterSupervisor === 'unassigned') {
-        query = query.is('locations.assigned_supervisor_id', null);
-      } else if (filterSupervisor !== 'all') {
-        query = query.eq('locations.assigned_supervisor_id', filterSupervisor);
-      }
-
-      // Filter by punto_referencia
-      if (filterPuntoReferencia !== 'all') {
-        query = query.ilike('locations.punto_referencia', `%${filterPuntoReferencia}%`);
-      }
-
-      // Filter by bodega (derived from the location's admin role)
-      if (filterBodega !== 'all') {
-        const mpIds = adminBodega?.mpIds ?? [];
-        const ppIds = adminBodega?.ppIds ?? [];
-        if (filterBodega === 'almacen') {
-          query = mpIds.length > 0
-            ? query.in('locations.assigned_admin_id', mpIds)
-            : query.is('locations.assigned_admin_id', null).eq('locations.assigned_admin_id', '00000000-0000-0000-0000-000000000000');
-        } else if (filterBodega === 'planta') {
-          query = ppIds.length > 0
-            ? query.in('locations.assigned_admin_id', ppIds)
-            : query.is('locations.assigned_admin_id', null).eq('locations.assigned_admin_id', '00000000-0000-0000-0000-000000000000');
-        } else if (filterBodega === 'sin-bodega') {
-          const allIds = [...mpIds, ...ppIds];
-          query = allIds.length > 0
-            ? query.or(`assigned_admin_id.is.null,assigned_admin_id.not.in.(${allIds.join(',')})`, { referencedTable: 'locations' })
-            : query;
-        }
-      }
-
-      // Pagination
       const from = (currentPage - 1) * pageSize;
-      query = query
-        .order('referencia')
+      const { data: rowsData, error, count } = await query
+        .order('master_reference')
+        .order('location_name')
+        .order('id')
         .range(from, from + pageSize - 1);
-
-      const { data: masterData, error, count } = await query;
       if (error) throw error;
 
-      // Build rows: existing locations + one synthetic row for references without visible locations.
-      const rows: ResponsablesRow[] = [];
-
-      (masterData || []).forEach((inv: any) => {
-        const referencia = inv.referencia as string;
-        const material_type = inv.material_type as 'MP' | 'PP';
-        const control = inv.control as string | null;
-        const allLocations: any[] = inv.locations || [];
-
-        const visibleLocations = isSuperadmin
-          ? allLocations
-          : allLocations.filter((loc) => !loc.assigned_admin_id || loc.assigned_admin_id === profile?.id);
-
-        if (visibleLocations.length === 0) {
-          rows.push({ kind: 'no-location', master_reference: referencia, material_type, control });
-          return;
-        }
-
-        visibleLocations.forEach((loc: any) => {
-          const adminId = (loc.assigned_admin_id as string | null) ?? null;
-          rows.push({
-            kind: 'location',
-            id: loc.id,
-            master_reference: referencia,
-            subcategoria: loc.subcategoria,
-            observaciones: loc.observaciones,
-            location_name: loc.location_name,
-            location_detail: loc.location_detail,
-            punto_referencia: loc.punto_referencia,
-            metodo_conteo: loc.metodo_conteo,
-            lio_conteo: loc.lio_conteo,
-            assigned_supervisor_id: loc.assigned_supervisor_id,
-            assigned_admin_id: adminId,
-            bodega: adminId ? adminBodega?.byUser.get(adminId) ?? null : null,
-            material_type,
-            control,
-          });
-        });
-      });
+      const rows: ResponsablesRow[] = (rowsData ?? []).map((loc) => ({
+        kind: 'location',
+        id: loc.id as string,
+        master_reference: loc.master_reference as string,
+        subcategoria: loc.subcategoria,
+        location_name: loc.location_name,
+        punto_referencia: loc.punto_referencia,
+        metodo_conteo: loc.metodo_conteo,
+        lio_conteo: loc.lio_conteo,
+        assigned_supervisor_id: loc.assigned_supervisor_id,
+        bodega: (loc.bodega as Bodega | null) ?? null,
+        material_type: loc.material_type as 'MP' | 'PP',
+      }));
 
       return { rows, total: count || 0 };
     },
-    staleTime: 2 * 60 * 1000, // 2 minutes - data is relatively fresh
+    staleTime: 2 * 60 * 1000,
     enabled: !!role && !!inventoryId,
   });
 
@@ -449,53 +255,8 @@ const GestionResponsables: React.FC = () => {
     }
   });
 
-  // Create a location for a reference that doesn't have one, then assign supervisor
-  const createAndAssignMutation = useMutation({
-    mutationFn: async ({ masterReference, materialType, supervisorId }: { masterReference: string, materialType: 'MP' | 'PP', supervisorId: string | null }) => {
-      if (!inventoryId) throw new Error('No hay inventario activo');
-      const targetRole = materialType === 'MP' ? 'admin_mp' : 'admin_pp';
-      const assignedAdminId = isSuperadmin
-        ? adminBodega?.byRole.get(targetRole)
-        : profile?.id;
-      if (!assignedAdminId) throw new Error(`No hay un admin configurado para ${targetRole}`);
-
-      // La referencia pudo recibir una ubicación desde que se cargó la lista: no se crea otra.
-      const { data: found, error: foundError } = await supabase.rpc('buscar_ubicacion_existente', {
-        _inventory_id: inventoryId,
-        _referencia: masterReference,
-        _bodega: materialType === 'MP' ? 'almacen' : 'planta',
-        _location_name: null,
-      });
-      if (foundError) throw foundError;
-      if (found) {
-        queryClient.invalidateQueries({ queryKey: ['locations-responsables'] });
-        throw new Error(`${masterReference} ya tiene una ubicación básica; asigne el líder en esa ubicación.`);
-      }
-
-      const { error } = await supabase.from('locations').insert({
-        inventory_id: inventoryId,
-        master_reference: masterReference,
-        assigned_admin_id: assignedAdminId,
-        assigned_supervisor_id: supervisorId,
-      });
-      if (error) throw error;
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['locations-responsables'] });
-      queryClient.invalidateQueries({ queryKey: ['admin-inventory'] });
-      toast({ title: 'Guardado', description: 'Ubicación creada y líder asignado' });
-    },
-    onError: (error) => {
-      toast({ title: 'Error', description: error instanceof Error ? error.message : 'No se pudo crear la ubicación', variant: 'destructive' });
-    }
-  });
-
   const handleAssign = (row: ResponsablesRow, supervisorId: string | null) => {
-    if (row.kind === 'location') {
-      updateAssignmentMutation.mutate({ locationId: row.id, supervisorId });
-    } else {
-      createAndAssignMutation.mutate({ masterReference: row.master_reference, materialType: row.material_type, supervisorId });
-    }
+    updateAssignmentMutation.mutate({ locationId: row.id, supervisorId });
   };
 
   const totalPages = Math.ceil((data?.total || 0) / pageSize);
@@ -503,7 +264,7 @@ const GestionResponsables: React.FC = () => {
   return (
     <AppLayout
       title="Gestión de Responsables"
-      subtitle={`${adminTypeLabel} - Asignación masiva de líderes de conteo`}
+      subtitle={`${adminTypeLabel} · Asignación masiva de líderes de conteo`}
       showBackButton
       backPath="/dashboard"
       fullWidth
@@ -574,14 +335,12 @@ const GestionResponsables: React.FC = () => {
             </Select>
           </div>
 
-          {/* Bodega filter (solo superadmin) */}
+          {/* Bodega de auditoría (solo superadmin; cada admin ya ve solo la suya) */}
           {isSuperadmin && (
             <div className="flex items-center gap-2">
-              <span className="text-sm text-muted-foreground">Bodega:</span>
+              <span className="text-sm text-muted-foreground">Bodega de auditoría:</span>
               <Select value={filterBodega} onValueChange={(value) => { setFilterBodega(value); setCurrentPage(1); }}>
-                <SelectTrigger className="w-[140px] h-9">
-                  <SelectValue />
-                </SelectTrigger>
+                <SelectTrigger className="w-[140px] h-9"><SelectValue /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="all">Todas</SelectItem>
                   <SelectItem value="almacen">Almacén</SelectItem>
@@ -592,68 +351,35 @@ const GestionResponsables: React.FC = () => {
             </div>
           )}
 
-          {/* Subcategoría filter */}
+          <div className="flex items-center gap-2">
+            <span className="text-sm text-muted-foreground">Bodega física:</span>
+            <Select value={filterBodegaFisica} onValueChange={(v) => { setFilterBodegaFisica(v); setFilterPunto('all'); setCurrentPage(1); }}>
+              <SelectTrigger className="w-[150px] h-9"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">Todas</SelectItem>
+                {bodegasCatalogo.map((b) => <SelectItem key={b} value={b}>{b}</SelectItem>)}
+              </SelectContent>
+            </Select>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <span className="text-sm text-muted-foreground">Punto:</span>
+            <Select value={filterPunto} onValueChange={(v) => { setFilterPunto(v); setCurrentPage(1); }}>
+              <SelectTrigger className="w-[110px] h-9"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">Todos</SelectItem>
+                {puntosDe(filterBodegaFisica === 'all' ? null : filterBodegaFisica).map((p) => <SelectItem key={p} value={p}>{p}</SelectItem>)}
+              </SelectContent>
+            </Select>
+          </div>
+
           <div className="flex items-center gap-2">
             <span className="text-sm text-muted-foreground">Subcategoría:</span>
             <Select value={filterSubcategoria || 'all'} onValueChange={(value) => { setFilterSubcategoria(value === 'all' ? '' : value); setCurrentPage(1); }}>
-              <SelectTrigger className="w-[160px] h-9">
-                <SelectValue />
-              </SelectTrigger>
+              <SelectTrigger className="w-[160px] h-9"><SelectValue /></SelectTrigger>
               <SelectContent>
-                <SelectItem value="all">Todos</SelectItem>
-                {filterOptions?.subcategorias?.map((sub) => (
-                  <SelectItem key={sub} value={sub}>{sub}</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-
-          {/* Ubicación filter */}
-          <div className="flex items-center gap-2">
-            <span className="text-sm text-muted-foreground">Ubicación:</span>
-            <Select value={filterUbicacion || 'all'} onValueChange={(value) => { setFilterUbicacion(value === 'all' ? '' : value); setCurrentPage(1); }}>
-              <SelectTrigger className="w-[160px] h-9">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">Todos</SelectItem>
-                {filterOptions?.ubicaciones?.map((ub) => (
-                  <SelectItem key={ub} value={ub}>{ub}</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-
-          {/* Observación filter */}
-          <div className="flex items-center gap-2">
-            <span className="text-sm text-muted-foreground">Observación:</span>
-            <Select value={filterObservacion || 'all'} onValueChange={(value) => { setFilterObservacion(value === 'all' ? '' : value); setCurrentPage(1); }}>
-              <SelectTrigger className="w-[160px] h-9">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">Todos</SelectItem>
-                {filterOptions?.observaciones?.map((obs) => (
-                  <SelectItem key={obs} value={obs}>{obs}</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-
-          {/* Punto Referencia filter */}
-          <div className="flex items-center gap-2">
-            <span className="text-sm text-muted-foreground">Punto Ref:</span>
-            <Select value={filterPuntoReferencia} onValueChange={(value) => { setFilterPuntoReferencia(value); setCurrentPage(1); }}>
-              <SelectTrigger className="w-[160px] h-9">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">Todos</SelectItem>
-                {filterOptions?.puntosReferencia?.map((punto) => (
-                  <SelectItem key={punto} value={punto}>
-                    {punto}
-                  </SelectItem>
-                ))}
+                <SelectItem value="all">Todas</SelectItem>
+                {subcategorias.map((sub) => <SelectItem key={sub} value={sub}>{sub}</SelectItem>)}
               </SelectContent>
             </Select>
           </div>
@@ -711,7 +437,8 @@ const GestionResponsables: React.FC = () => {
                 ids: Array.from(selectedIds),
                 supervisorId: bulkSupervisorId
               })}
-              disabled={bulkAssignMutation.isPending}
+              disabled={bulkAssignMutation.isPending || bloqueado}
+              title={bloqueado ? motivo : undefined}
               size="sm"
               className="gap-2"
             >
@@ -739,9 +466,9 @@ const GestionResponsables: React.FC = () => {
             </div>
           ) : data?.rows.length === 0 ? (
             <div className="flex flex-col items-center justify-center py-12">
-              <CheckCircle className="w-12 h-12 text-green-500 mb-4" />
-              <p className="text-foreground font-medium">No hay referencias que coincidan con los filtros</p>
-              <p className="text-sm text-muted-foreground">Ajusta los filtros o importa ubicaciones desde la pestaña Ubicaciones</p>
+              <Users className="w-12 h-12 text-muted-foreground mb-4" />
+              <p className="text-foreground font-medium">{hasActiveFilters || debouncedSearchTerm ? 'No hay ubicaciones que coincidan con los filtros' : 'Aún no hay ubicaciones cargadas'}</p>
+              <p className="text-sm text-muted-foreground">Los líderes se asignan a ubicaciones ya cargadas; impórtalas o créalas en la pestaña Ubicaciones</p>
               <Button 
                 variant="outline" 
                 className="mt-4"
@@ -757,6 +484,7 @@ const GestionResponsables: React.FC = () => {
                   <TableRow>
                     <TableHead className="w-[50px]">
                       <Checkbox
+                        disabled={bloqueado}
                         checked={isAllSelected}
                         onCheckedChange={toggleSelectAll}
                         aria-label="Seleccionar todos"
@@ -764,61 +492,22 @@ const GestionResponsables: React.FC = () => {
                       />
                     </TableHead>
                     <TableHead className="w-[80px]">Tipo</TableHead>
-                    {isSuperadmin && <TableHead className="w-[110px]">Bodega</TableHead>}
+                    {isSuperadmin && <TableHead className="w-[150px]">Bodega de auditoría</TableHead>}
                     <TableHead className="w-[150px]">Referencia</TableHead>
+                    <TableHead>Bodega física</TableHead>
+                    <TableHead>Punto</TableHead>
                     <TableHead>Subcategoría</TableHead>
-                    <TableHead>Observaciones</TableHead>
-                    <TableHead>Ubicación</TableHead>
-                    <TableHead>Ubicación Detallada</TableHead>
-                    <TableHead>Punto Referencia</TableHead>
-                    <TableHead>Método Conteo</TableHead>
-                    <TableHead className="w-[200px]">Líder Conteo</TableHead>
+                    <TableHead>Método</TableHead>
+                    <TableHead className="w-[220px]">Líder de conteo</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {data?.rows.map((row) => {
-                    if (row.kind === 'no-location') {
-                      return (
-                        <TableRow key={`${row.master_reference}-no-location`}>
-                          <TableCell>
-                            <span className="text-muted-foreground">—</span>
-                          </TableCell>
-                          <TableCell>
-                            <Badge 
-                              variant="outline" 
-                              className={row.material_type === 'MP' 
-                                ? 'border-orange-500 text-orange-500' 
-                                : 'border-emerald-500 text-emerald-500'
-                              }
-                            >
-                              {row.material_type}
-                            </Badge>
-                          </TableCell>
-                          {isSuperadmin && (
-                            <TableCell>
-                              <span className="text-muted-foreground text-sm">—</span>
-                            </TableCell>
-                          )}
-                          <TableCell className="font-mono text-sm">{row.master_reference}</TableCell>
-                          <TableCell colSpan={6} className="text-muted-foreground text-sm italic">
-                            Sin ubicaciones asignadas
-                          </TableCell>
-                          <TableCell>
-                            <SupervisorSelect
-                              value={null}
-                              onValueChange={(value) => handleAssign(row, value)}
-                              placeholder="Asignar líder..."
-                              disabled={createAndAssignMutation.isPending}
-                            />
-                          </TableCell>
-                        </TableRow>
-                      );
-                    }
-
                     return (
                       <TableRow key={row.id}>
                         <TableCell>
                           <Checkbox
+                            disabled={bloqueado}
                             checked={selectedIds.has(row.id)}
                             onCheckedChange={() => toggleSelection(row.id)}
                             aria-label={`Seleccionar ${row.master_reference}`}
@@ -853,19 +542,15 @@ const GestionResponsables: React.FC = () => {
                           </TableCell>
                         )}
                         <TableCell className="font-mono text-sm">{row.master_reference}</TableCell>
-                        <TableCell className="text-sm">{row.subcategoria || '-'}</TableCell>
-                        <TableCell className="text-sm max-w-[200px] truncate" title={row.observaciones || ''}>
-                          {row.observaciones || '-'}
-                        </TableCell>
-                        <TableCell className="text-sm">{row.location_name || '-'}</TableCell>
-                        <TableCell className="text-sm">{row.location_detail || '-'}</TableCell>
-                        <TableCell className="text-sm">{row.punto_referencia || '-'}</TableCell>
-                        <TableCell className="text-sm">{textoMetodo(row.metodo_conteo, row.lio_conteo) || '-'}</TableCell>
+                        <TableCell className="text-sm">{row.location_name || '—'}</TableCell>
+                        <TableCell className="text-sm">{row.punto_referencia || '—'}</TableCell>
+                        <TableCell className="text-sm">{row.subcategoria || '—'}</TableCell>
+                        <TableCell className="text-sm">{textoMetodo(row.metodo_conteo, row.lio_conteo) || '—'}</TableCell>
                         <TableCell>
                           <SupervisorSelect
                             value={row.assigned_supervisor_id}
                             onValueChange={(value) => handleAssign(row, value)}
-                            disabled={updateAssignmentMutation.isPending || createAndAssignMutation.isPending}
+                            disabled={updateAssignmentMutation.isPending}
                           />
                         </TableCell>
                       </TableRow>

@@ -153,7 +153,7 @@ const AuditoriaPtTable: React.FC = () => {
   const isSuperadmin = role === 'superadmin';
 
   const queryClient = useQueryClient();
-  const { inventoryId, isReadOnly } = useInventory();
+  const { inventoryId, isReadOnly, motivoSoloLectura } = useInventory();
   const { data: creadasEnConteo = [] } = useReferenciasCreadas(inventoryId, 'pt');
   const refsCreadas = React.useMemo(() => new Set(creadasEnConteo.map(r => r.referencia)), [creadasEnConteo]);
   const { isExporting, exportAuditoriaPT } = useExportToExcel();
@@ -417,7 +417,7 @@ const AuditoriaPtTable: React.FC = () => {
 
   const handleValidateNow = async (group: PtGroupedRef) => {
     if (!user || !inventoryId) return;
-    if (isReadOnly) { toast.error('Inventario histórico: solo lectura'); return; }
+    if (isReadOnly) { toast.error((motivoSoloLectura ?? 'Solo lectura')); return; }
     try {
       const { data: res, error } = await supabase.rpc('pt_validate_and_close_round', {
         _inventory_id: inventoryId,
@@ -449,7 +449,7 @@ const AuditoriaPtTable: React.FC = () => {
 
   const handleForceClose = async () => {
     if (!selectedReference || !user || !inventoryId) return;
-    if (isReadOnly) { toast.error('Inventario histórico: solo lectura'); return; }
+    if (isReadOnly) { toast.error((motivoSoloLectura ?? 'Solo lectura')); return; }
     if (!forceCloseReason.trim()) { toast.error('Debes ingresar un motivo'); return; }
     setIsSubmitting(true);
     try {
@@ -511,7 +511,7 @@ const AuditoriaPtTable: React.FC = () => {
 
   const handleReopen = async () => {
     if (!selectedReference || !user || !inventoryId) return;
-    if (isReadOnly) { toast.error('Inventario histórico: solo lectura'); return; }
+    if (isReadOnly) { toast.error((motivoSoloLectura ?? 'Solo lectura')); return; }
     if (!reopenReason.trim()) { toast.error('Debes ingresar un motivo'); return; }
     setIsSubmitting(true);
     try {
@@ -535,7 +535,7 @@ const AuditoriaPtTable: React.FC = () => {
 
   const handleRevalidate = async (group: PtGroupedRef) => {
     if (!user || !inventoryId) return;
-    if (isReadOnly) { toast.error('Inventario histórico: solo lectura'); return; }
+    if (isReadOnly) { toast.error((motivoSoloLectura ?? 'Solo lectura')); return; }
     try {
       const { data: res, error } = await supabase.rpc('pt_revalidate_reference', {
         _inventory_id: inventoryId,
@@ -561,7 +561,7 @@ const AuditoriaPtTable: React.FC = () => {
 
   const handleSaveEditedCounts = async () => {
     if (!selectedReference || !user || !inventoryId) return;
-    if (isReadOnly) { toast.error('Inventario histórico: solo lectura'); return; }
+    if (isReadOnly) { toast.error((motivoSoloLectura ?? 'Solo lectura')); return; }
     setIsSubmitting(true);
     try {
       const upserts: {
@@ -822,13 +822,13 @@ const AuditoriaPtTable: React.FC = () => {
 
       {/* Barra de estado */}
       <div className="flex items-center justify-between py-2 px-4 bg-muted/30 rounded-lg border border-border">
-        <div className="flex items-center gap-4">
+        <div className="flex items-center gap-2 whitespace-nowrap shrink-0 mr-4">
           <span className="text-sm font-medium">{groupedData.length} referencias</span>
           <span className="text-sm text-muted-foreground">
             ({loadedRefs}{typeof totalRefs === 'number' ? ` de ${totalRefs}` : ''} cargadas)
           </span>
         </div>
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center justify-end gap-3">
           <Button
             variant="outline"
             size="sm"
@@ -853,7 +853,7 @@ const AuditoriaPtTable: React.FC = () => {
         <ScrollArea className="w-full">
           <div className="min-w-fit">
             <div className="flex items-center bg-muted/50 border-b border-border font-semibold text-sm">
-              <div className="w-[240px] min-w-[240px] px-3 sticky left-0 z-10 bg-card py-3">Referencia</div>
+              <div className="w-[240px] min-w-[240px] px-3 sticky left-0 z-10 bg-muted py-3">Referencia</div>
               {columnas.ve('descripcion') && <div className="w-[220px] min-w-[220px] px-2 py-3">Descripción / Ubicación</div>}
               {columnas.ve('erp') && <div className="w-[100px] min-w-[100px] px-2 py-3 text-right">ERP</div>}
               {columnas.ve('c1') && <div className="w-[70px] min-w-[70px] px-2 py-3 text-right">C1</div>}

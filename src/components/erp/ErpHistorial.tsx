@@ -77,14 +77,14 @@ const ErpHistorial: React.FC<{ inventoryId: string; abierto: boolean }> = ({ inv
           <Table>
             <TableHeader><TableRow>
               <TableHead>Fecha</TableHead><TableHead>Modo</TableHead><TableHead>Archivo</TableHead><TableHead>Corte ERP</TableHead>
-              <TableHead className="text-right">Campos cambiados</TableHead><TableHead>Estado</TableHead><TableHead className="text-right">Acciones</TableHead>
+              <TableHead className="text-right">Campos cambiados</TableHead><TableHead>Estado</TableHead><TableHead className="text-right min-w-[300px]">Acciones</TableHead>
             </TableRow></TableHeader>
             <TableBody>
               {cargas.map((c) => (
                 <TableRow key={c.id}>
                   <TableCell className="whitespace-nowrap">{fechaHora(c.created_at)}</TableCell>
                   <TableCell>{c.modo === 'nuevo' ? 'Inventario nuevo' : 'Actualizar ERP'}</TableCell>
-                  <TableCell className="text-sm break-all">{c.archivo_nombre ?? '—'}</TableCell>
+                  <TableCell className="text-sm max-w-[260px]"><span className="block truncate" title={c.archivo_nombre ?? undefined}>{c.archivo_nombre ?? '—'}</span></TableCell>
                   <TableCell>{fechaCorta(c.fecha_corte)}</TableCell>
                   <TableCell className="text-right">{c.cambios}</TableCell>
                   <TableCell>
@@ -97,8 +97,8 @@ const ErpHistorial: React.FC<{ inventoryId: string; abierto: boolean }> = ({ inv
                       {ocupada === c.id ? <Loader2 className="h-3.5 w-3.5 mr-1 animate-spin" /> : <Download className="h-3.5 w-3.5 mr-1" />}Detalle
                     </Button>
                     {abierto && c.id === ultimaAplicada?.id && c.modo === 'actualizar' && (
-                      <Button type="button" size="sm" variant="outline" className="text-destructive border-destructive/40 hover:text-destructive" onClick={() => setRevertir(c)}>
-                        <Undo2 className="h-3.5 w-3.5 mr-1" />Revertir última carga
+                      <Button type="button" size="sm" variant="outline" className="text-destructive border-destructive/40 hover:text-destructive" title="Revertir la última carga" onClick={() => setRevertir(c)}>
+                        <Undo2 className="h-3.5 w-3.5 mr-1" />Revertir
                       </Button>
                     )}
                   </TableCell>

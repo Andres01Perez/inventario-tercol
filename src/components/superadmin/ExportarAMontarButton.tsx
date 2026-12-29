@@ -1,3 +1,5 @@
+import { supabase } from '@/integrations/supabase/client';
+import { useQuery } from '@tanstack/react-query';
 import React, { useState } from 'react';
 import { toast } from 'sonner';
 import { FileDown, Loader2, Upload } from 'lucide-react';
@@ -45,8 +47,24 @@ const ExportarAMontarButton: React.FC<Props> = ({ ambito }) => {
   const [descuadre, setDescuadre] = useState<string[] | null>(null);
   const [importOpen, setImportOpen] = useState(false);
 
+  // Sin ubicaciones cargadas no hay nada que montar: el botón queda deshabilitado con el motivo.
+  const { data: conUbicaciones = true } = useQuery({
+    queryKey: ['a-montar', 'hay-ubicaciones', ambito, inventoryId],
+    enabled: !!inventoryId && role === 'superadmin',
+    staleTime: 60 * 1000,
+    queryFn: async () => {
+      const { count, error } = await supabase
+        .from(ambito === 'pt' ? 'pt_locations' : 'locations')
+        .select('id', { count: 'exact', head: true })
+        .eq('inventory_id', inventoryId!);
+      if (error) throw error;
+      return (count ?? 0) > 0;
+    },
+  });
+
   // El visualizador no ve acciones que dejan registro: solo el superadmin exporta.
   if (role !== 'superadmin') return null;
+  const sinDatos = !conUbicaciones;
 
   const exportar = async () => {
     if (!inventoryId) return;
@@ -91,10 +109,12 @@ const ExportarAMontarButton: React.FC<Props> = ({ ambito }) => {
           <Upload className="w-4 h-4 mr-2" />Proveedores para A Montar
         </Button>
       )}
-      <Button size="sm" onClick={exportar} disabled={busy || !inventoryId}>
-        {busy ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <FileDown className="w-4 h-4 mr-2" />}
-        {busy ? 'Revisando...' : 'Exportar A Montar'}
-      </Button>
+      <span title={sinDatos ? 'No hay ubicaciones cargadas: nada que exportar' : undefined} className={sinDatos ? 'inline-flex cursor-not-allowed' : 'inline-flex'}>
+        <Button size="sm" variant={sinDatos ? 'outline' : 'default'} onClick={exportar} disabled={busy || !inventoryId || sinDatos}>
+          {busy ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <FileDown className="w-4 h-4 mr-2" />}
+          {busy ? 'Revisando...' : 'Exportar A Montar'}
+        </Button>
+      </span>
 
       <AMontarPendientesDialog
         pendientes={pendientes ?? []}

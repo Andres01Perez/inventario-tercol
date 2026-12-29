@@ -8,6 +8,7 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { User } from 'lucide-react';
+import { useSoloLectura } from '@/components/shared/SoloLectura';
 
 interface SupervisorSelectProps {
   value: string | null | undefined;
@@ -23,6 +24,9 @@ const SupervisorSelect: React.FC<SupervisorSelectProps> = ({
   disabled = false
 }) => {
   const { data: supervisors, isLoading } = useSupervisors();
+  // Asignar un líder escribe: en solo lectura (histórico o "Ver como") queda deshabilitado con el motivo.
+  const { bloqueado, motivo } = useSoloLectura();
+  disabled = disabled || bloqueado;
 
   return (
     <Select

@@ -53,7 +53,7 @@ const AddLocationDialog: React.FC<AddLocationDialogProps> = ({
 }) => {
   const { role } = useAuth();
   const queryClient = useQueryClient();
-  const { inventoryId, isReadOnly } = useInventory();
+  const { inventoryId, isReadOnly, motivoSoloLectura } = useInventory();
   const bodegas = bodegasPermitidas(role);
 
   const [bodega, setBodega] = useState<Bodega>(bodegas[0] ?? 'planta');
@@ -129,7 +129,7 @@ const AddLocationDialog: React.FC<AddLocationDialogProps> = ({
   const addLocationMutation = useMutation({
     mutationFn: async () => {
       if (!referencia || !ubicacion || !puntoReferencia) throw new Error('Referencia, ubicación y punto de referencia son requeridos');
-      if (isReadOnly) throw new Error('Inventario histórico: solo lectura');
+      if (isReadOnly) throw new Error((motivoSoloLectura ?? 'Solo lectura'));
       if (esNueva && (!familia || !descripcion.trim() || !confirmada)) throw new Error('Complete la familia, la descripción y la confirmación');
       const qty = cantidad === '' ? null : parseFloat(cantidad);
       if (qty !== null && (isNaN(qty) || qty < 0)) throw new Error('Cantidad inválida');

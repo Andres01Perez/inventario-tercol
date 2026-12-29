@@ -33,7 +33,7 @@ interface Resultado {
 
 const AddPtLocationDialog: React.FC<Props> = ({ open, onOpenChange, onGoToReference }) => {
   const { user, role } = useAuth();
-  const { inventoryId, isReadOnly } = useInventory();
+  const { inventoryId, isReadOnly, motivoSoloLectura } = useInventory();
   const queryClient = useQueryClient();
 
   const [referencia, setReferencia] = useState('');
@@ -93,7 +93,7 @@ const AddPtLocationDialog: React.FC<Props> = ({ open, onOpenChange, onGoToRefere
 
   const guardar = useMutation({
     mutationFn: async () => {
-      if (isReadOnly) throw new Error('Inventario histórico: solo lectura');
+      if (isReadOnly) throw new Error((motivoSoloLectura ?? 'Solo lectura'));
       const qty = cantidad === '' ? null : parseFloat(cantidad);
       if (qty !== null && (isNaN(qty) || qty < 0)) throw new Error('Cantidad inválida');
       const unidad = ue === '' ? null : parseFloat(ue);

@@ -91,11 +91,15 @@ const RoundSelectorCards: React.FC<RoundSelectorCardsProps> = ({ basePath = '/ge
               {activa && <Badge>Activa</Badge>}
             </div>
             {r ? (
-              <div className="text-sm space-y-0.5">
-                <p><span className={`font-semibold ${activa ? 'text-foreground' : ''}`}>{r.pendientes.toLocaleString('es-CO')}</span> pendientes</p>
-                <p><span className="font-semibold">{r.transcritas.toLocaleString('es-CO')}</span> transcritas</p>
-                {motivo && <p className="text-xs italic pt-1">{motivo}</p>}
-              </div>
+              sinNada ? (
+                <p className="text-sm">{motivo}</p>
+              ) : (
+                <div className="text-sm space-y-0.5">
+                  <p><span className={`font-semibold ${activa ? 'text-foreground' : ''}`}>{r.pendientes.toLocaleString('es-CO')}</span> pendientes</p>
+                  <p><span className="font-semibold">{r.transcritas.toLocaleString('es-CO')}</span> transcritas</p>
+                  {motivo && <p className="text-xs italic pt-1">{motivo}</p>}
+                </div>
+              )
             ) : (
               <p className="text-sm">—</p>
             )}

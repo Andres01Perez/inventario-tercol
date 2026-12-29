@@ -42,7 +42,7 @@ interface Props {
 
 const PtTranscriptionTab: React.FC<Props> = ({ roundNumber, isAdminMode = false }) => {
   const { user, role } = useAuth();
-  const { inventoryId, isReadOnly } = useInventory();
+  const { inventoryId, isReadOnly, motivoSoloLectura } = useInventory();
   const queryClient = useQueryClient();
   const isMobile = useIsMobile();
 
@@ -228,7 +228,7 @@ const PtTranscriptionTab: React.FC<Props> = ({ roundNumber, isAdminMode = false 
 
   const handleSave = (location: PtLocationRow) => {
     if (isReadOnly) {
-      toast.error('Inventario histórico: solo lectura');
+      toast.error((motivoSoloLectura ?? 'Solo lectura'));
       return;
     }
     const raw = quantities[location.id];

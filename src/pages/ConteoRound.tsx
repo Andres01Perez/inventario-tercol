@@ -76,9 +76,9 @@ const ConteoRound: React.FC = () => {
   const subtitle = React.useMemo(() => {
     switch (role) {
       case 'admin_mp':
-        return 'Materia Prima';
+        return 'Almacén';
       case 'admin_pp':
-        return 'Producto en Proceso';
+        return 'Planta';
       case 'superadmin':
         return undefined;
       default:
@@ -98,13 +98,7 @@ const ConteoRound: React.FC = () => {
     >
       <div className="h-[calc(100vh-200px)] min-h-[500px]">
         <Card className="h-full">
-          <CardHeader className="pb-2">
-            <CardTitle className="flex items-center gap-2">
-              <FileEdit className="h-5 w-5 text-primary" />
-              Transcripción de Conteos
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="h-[calc(100%-60px)] overflow-auto">
+          <CardContent className="h-full overflow-auto pt-6">
             <GroupedTranscriptionTab 
               roundNumber={roundNumber}
               isAdminMode={isAdminMode}

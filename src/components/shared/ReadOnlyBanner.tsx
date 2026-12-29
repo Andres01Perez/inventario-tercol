@@ -9,10 +9,11 @@ import { Archive, Eye } from 'lucide-react';
  * o cuando el usuario tiene un rol de solo consulta (visualizador).
  */
 const ReadOnlyBanner: React.FC = () => {
-  const { isReadOnly, inventory } = useInventory();
-  const { role } = useAuth();
+  const { esHistorico: isReadOnly, inventory } = useInventory();
+  const { role, soloLectura } = useAuth();
   const isViewerRole = role === 'visualizador';
 
+  if (soloLectura) return null; // la barra de "Ver como" ya lo dice
   if (!isReadOnly && !isViewerRole) return null;
 
   if (isReadOnly) {

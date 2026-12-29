@@ -2,6 +2,8 @@ import React, { createContext, useContext, useEffect, useState, useRef, useCallb
 import { User, Session } from '@supabase/supabase-js';
 import { supabase } from '@/integrations/supabase/client';
 import { useQueryClient } from '@tanstack/react-query';
+import { setVerComoActivo } from '@/lib/verComoFetch';
+import type { RolVerComo } from '@/lib/verComo';
 
 export type AppRole = 'superadmin' | 'admin_mp' | 'admin_pp' | 'supervisor' | 'visualizador' | null;
 
@@ -23,7 +25,29 @@ interface AuthContextType {
   signUp: (email: string, password: string, fullName: string) => Promise<{ error: Error | null }>;
   signOut: () => Promise<void>;
   refreshUserData: () => Promise<void>;
+  /** Usuario, rol y perfil reales de la sesión (no cambian en modo "Ver como"). */
+  realUser: User | null;
+  realRole: AppRole;
+  realProfile: Profile | null;
+  /** Rol y usuario con los que se pinta la app (iguales a `role` y `user.id`). */
+  effectiveRole: AppRole;
+  effectiveUserId: string | null;
+  actorId: string | null;
+  /** Modo "Ver como" del superadmin: solo lectura, vive en memoria (recargar lo termina). */
+  verComo: VerComo | null;
+  soloLectura: boolean;
+  iniciarVerComo: (rol: RolVerComo, usuario?: { id: string; full_name: string | null; email: string | null } | null) => Promise<void>;
+  salirVerComo: () => Promise<void>;
 }
+
+export interface VerComo {
+  rol: RolVerComo;
+  userId: string | null;
+  nombre: string | null;
+  email: string | null;
+}
+
+const VER_COMO_PENDIENTE = 'tercol.ver_como.pendiente';
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
@@ -42,6 +66,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [role, setRole] = useState<AppRole>(null);
   const [loading, setLoading] = useState(true);
   const [roleLoading, setRoleLoading] = useState(true);
+  const [verComo, setVerComo] = useState<VerComo | null>(null);
   
   // Track current user ID to prevent race conditions
   const currentUserIdRef = useRef<string | null>(null);
@@ -61,6 +86,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       queryClientRef.current.clear();
     }
     // Clear role cache on logout
+    setVerComoActivo(false);
+    setVerComo(null);
     sessionStorage.removeItem('cached_role');
     sessionStorage.removeItem('cached_user_id');
   }, []);
@@ -279,11 +306,79 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setRole(null);
   };
 
+  // ----- Modo "Ver como" -----
+  const registrarVerComo = useCallback(async (evento: 'inicio' | 'fin', v: VerComo, nota?: string) => {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const { error } = await (supabase as any).rpc('ver_como_registrar', {
+      _evento: evento, _rol: v.rol, _usuario: v.userId, _nota: nota ?? null,
+    });
+    if (error) throw new Error(error.message);
+  }, []);
+
+  const iniciarVerComo = useCallback<AuthContextType['iniciarVerComo']>(async (rol, usuario) => {
+    if (role !== 'superadmin') throw new Error('Solo el superadmin puede usar Ver como');
+    if (rol === 'supervisor' && !usuario) throw new Error('Elige el líder que quieres ver');
+    const v: VerComo = { rol, userId: usuario?.id ?? null, nombre: usuario?.full_name ?? null, email: usuario?.email ?? null };
+    await registrarVerComo('inicio', v); // antes de activar el candado
+    try { sessionStorage.setItem(VER_COMO_PENDIENTE, JSON.stringify(v)); } catch { /* sin almacenamiento */ }
+    setVerComoActivo(true);
+    queryClientRef.current?.clear();
+    setVerComo(v);
+  }, [role, registrarVerComo]);
+
+  const salirVerComo = useCallback(async () => {
+    const v = verComo;
+    setVerComoActivo(false);
+    queryClientRef.current?.clear();
+    setVerComo(null);
+    try { sessionStorage.removeItem(VER_COMO_PENDIENTE); } catch { /* sin almacenamiento */ }
+    if (v) {
+      try { await registrarVerComo('fin', v); } catch (e) { console.error('No se pudo registrar el fin de Ver como', e); }
+    }
+  }, [verComo, registrarVerComo]);
+
+  // Si la página se recargó en modo "Ver como", el modo ya terminó: se registra el fin.
+  useEffect(() => {
+    if (role !== 'superadmin' || verComo) return;
+    let pendiente: string | null = null;
+    try { pendiente = sessionStorage.getItem(VER_COMO_PENDIENTE); } catch { /* sin almacenamiento */ }
+    if (!pendiente) return;
+    try { sessionStorage.removeItem(VER_COMO_PENDIENTE); } catch { /* sin almacenamiento */ }
+    try {
+      registrarVerComo('fin', JSON.parse(pendiente) as VerComo, 'por recarga').catch(() => undefined);
+    } catch { /* dato ilegible */ }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [role]);
+
+  const enVerComo = !!verComo && role === 'superadmin';
+  const effectiveRole: AppRole = enVerComo ? verComo!.rol : role;
+  const effectiveUserId = enVerComo && verComo!.userId ? verComo!.userId : user?.id ?? null;
+  const effectiveUser = React.useMemo<User | null>(
+    () => (user && enVerComo && verComo!.userId ? ({ ...user, id: verComo!.userId, email: verComo!.email ?? undefined } as User) : user),
+    [user, enVerComo, verComo],
+  );
+  const effectiveProfile = React.useMemo<Profile | null>(
+    () => (profile && enVerComo && verComo!.userId
+      ? { ...profile, id: verComo!.userId, full_name: verComo!.nombre, email: verComo!.email }
+      : profile),
+    [profile, enVerComo, verComo],
+  );
+
   const value = {
-    user,
+    user: effectiveUser,
     session,
-    profile,
-    role,
+    profile: effectiveProfile,
+    role: effectiveRole,
+    realUser: user,
+    realRole: role,
+    realProfile: profile,
+    effectiveRole,
+    effectiveUserId,
+    actorId: effectiveUserId,
+    verComo: enVerComo ? verComo : null,
+    soloLectura: enVerComo,
+    iniciarVerComo,
+    salirVerComo,
     loading,
     roleLoading,
     signIn,

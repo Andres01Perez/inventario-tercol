@@ -1,6 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
+import { useSoloLectura } from '@/components/shared/SoloLectura';
 
 interface EditableCellProps {
   value: string | number | null | undefined;
@@ -8,6 +9,8 @@ interface EditableCellProps {
   type?: 'text' | 'number';
   className?: string;
   placeholder?: string;
+  /** Cómo se muestra el valor cuando no se está editando (al editar se ve el valor completo). */
+  formato?: (value: string | number) => string;
 }
 
 const EditableCell: React.FC<EditableCellProps> = ({
@@ -15,8 +18,11 @@ const EditableCell: React.FC<EditableCellProps> = ({
   onSave,
   type = 'text',
   className,
-  placeholder = 'Vacío'
+  placeholder = 'Vacío',
+  formato,
 }) => {
+  // En solo lectura (inventario histórico o modo "Ver como") la celda no se puede editar.
+  const { bloqueado, motivo } = useSoloLectura();
   const [isEditing, setIsEditing] = useState(false);
   const [editValue, setEditValue] = useState(String(value ?? ''));
   const [isSaving, setIsSaving] = useState(false);
@@ -34,6 +40,7 @@ const EditableCell: React.FC<EditableCellProps> = ({
   }, [value]);
 
   const handleDoubleClick = () => {
+    if (bloqueado) return;
     setIsEditing(true);
     setEditValue(String(value ?? ''));
   };
@@ -90,13 +97,14 @@ const EditableCell: React.FC<EditableCellProps> = ({
     <div
       onDoubleClick={handleDoubleClick}
       className={cn(
-        'cursor-pointer px-2 py-1 rounded hover:bg-muted/50 min-h-[32px] flex items-center transition-colors',
+        'px-2 py-1 rounded min-h-[32px] flex items-center transition-colors',
+        bloqueado ? 'cursor-not-allowed' : 'cursor-pointer hover:bg-muted/50',
         isEmpty && 'text-muted-foreground italic',
         className
       )}
-      title="Doble clic para editar"
+      title={bloqueado ? motivo : 'Doble clic para editar'}
     >
-      {isEmpty ? placeholder : String(displayValue)}
+      {isEmpty ? placeholder : formato ? formato(displayValue) : String(displayValue)}
     </div>
   );
 };

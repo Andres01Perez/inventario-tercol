@@ -5,13 +5,25 @@ import { Badge } from '@/components/ui/badge';
 import { Archive, CalendarRange } from 'lucide-react';
 
 /**
- * Selector de inventario. Se renderiza ÚNICAMENTE para superadmin.
- * El resto de roles trabajan siempre sobre el inventario abierto.
+ * Selector de inventario para quien puede cambiarlo (superadmin, visualizador).
+ * El resto de roles trabajan siempre sobre el inventario abierto y lo ven en solo lectura.
  */
 const InventorySelector: React.FC = () => {
-  const { canSwitch, inventories, inventoryId, isReadOnly, setSelectedInventoryId, loading } = useInventory();
+  const { canSwitch, inventories, inventoryId, inventory, esHistorico: isReadOnly, setSelectedInventoryId, loading } = useInventory();
 
-  if (!canSwitch || loading || inventories.length === 0) return null;
+  if (loading || inventories.length === 0) return null;
+
+  // Los roles que no cambian de inventario lo ven en solo lectura: nombre y estado.
+  if (!canSwitch) {
+    if (!inventory) return null;
+    return (
+      <div className="flex items-center gap-2 text-sm" data-testid="inventario-actual">
+        <CalendarRange className="w-4 h-4 text-muted-foreground shrink-0" />
+        <span className="font-medium text-foreground">{inventory.nombre}</span>
+        <Badge variant="secondary" className="text-[10px]">{inventory.status === 'abierto' ? 'Abierto' : 'Cerrado'}</Badge>
+      </div>
+    );
+  }
 
   return (
     <div className="flex items-center gap-2">

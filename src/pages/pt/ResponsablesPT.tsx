@@ -3,7 +3,6 @@ import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import AppLayout from '@/components/layout/AppLayout';
 import ReadOnlyBanner from '@/components/shared/ReadOnlyBanner';
-import InventorySelector from '@/components/shared/InventorySelector';
 import { useInventory } from '@/contexts/InventoryContext';
 import { useToast } from '@/hooks/use-toast';
 import { Badge } from '@/components/ui/badge';
@@ -168,7 +167,6 @@ const ResponsablesPT: React.FC = () => {
               {assigned} asignados
             </Badge>
           </div>
-          <InventorySelector />
         </div>
 
         <ReadOnlyBanner />

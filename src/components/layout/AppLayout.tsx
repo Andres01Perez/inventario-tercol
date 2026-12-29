@@ -14,6 +14,8 @@ import {
   LucideIcon 
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { VerComoBar, VerComoButton } from '@/components/layout/VerComo';
+import { etiquetaRol } from '@/lib/verComo';
 
 interface RoleConfig {
   label: string;
@@ -43,14 +45,14 @@ const getRoleConfig = (role: string | null): RoleConfig => {
   switch (role) {
     case 'admin_mp':
       return {
-        label: 'Admin MP',
+        label: etiquetaRol('admin_mp'),
         icon: Package,
         colorClass: 'text-orange-500',
         bgClass: 'bg-orange-500/10',
       };
     case 'admin_pp':
       return {
-        label: 'Admin PP',
+        label: etiquetaRol('admin_pp'),
         icon: Boxes,
         colorClass: 'text-emerald-500',
         bgClass: 'bg-emerald-500/10',
@@ -71,7 +73,7 @@ const getRoleConfig = (role: string | null): RoleConfig => {
       };
     case 'supervisor':
       return {
-        label: 'Supervisor',
+        label: etiquetaRol('supervisor'),
         icon: Package,
         colorClass: 'text-primary',
         bgClass: 'gradient-bg',
@@ -110,6 +112,7 @@ const AppLayout: React.FC<AppLayoutProps> = ({
 
   return (
     <div className="min-h-screen bg-background">
+      <VerComoBar />
       {/* Header */}
       <header className="border-b border-border bg-card">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -134,6 +137,7 @@ const AppLayout: React.FC<AppLayoutProps> = ({
             </div>
 
             <div className="flex items-center gap-4">
+              <VerComoButton />
               <div className="text-right hidden sm:block">
                 <p className="text-sm font-medium text-foreground">{profile?.full_name || 'Usuario'}</p>
                 <p className="text-xs text-muted-foreground">{profile?.email}</p>

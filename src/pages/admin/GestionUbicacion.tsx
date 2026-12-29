@@ -32,6 +32,11 @@ import AddLocationDialog from '@/components/supervisor/AddLocationDialog';
 import { normalizarReferencia } from '@/lib/referenciaNueva';
 import { METODOS_CONTEO, parseLio, textoMetodo } from '@/lib/metodoConteo';
 import { usePuntosConteo } from '@/hooks/usePuntosConteo';
+import { useSubcategorias } from '@/hooks/useSubcategorias';
+import { useAdminsBodega } from '@/hooks/useAdminsBodega';
+import { useSoloLectura } from '@/components/shared/SoloLectura';
+import { bodegaDeRol, etiquetaRol, nombreBodega } from '@/lib/verComo';
+import { filtroMaestraBodega, filtroMaestraPropia, ubicacionEnBodega } from '@/lib/bodegaAuditoria';
 import { descargarPlantillaTercol } from '@/lib/ubicacionesPlantilla';
 import ColumnPicker, { ColumnaDef, useColumnas } from '@/components/shared/ColumnPicker';
 import * as XLSX from 'xlsx';
@@ -140,17 +145,19 @@ const GestionUbicacion: React.FC = () => {
   const isAdminMP = role === 'admin_mp';
   const isAdminPP = role === 'admin_pp';
   
-  const adminTypeLabel = isSuperadmin 
-    ? 'MP y PP' 
-    : isAdminMP ? 'Materia Prima' : 'Producto en Proceso';
+  const miBodega = bodegaDeRol(role);
+  const adminTypeLabel = nombreBodega(miBodega);
+  const { data: adminsBodega } = useAdminsBodega();
+  const { bloqueado, motivo } = useSoloLectura();
   const AdminIcon = isSuperadmin ? Package : isAdminMP ? Package : Boxes;
   const adminColorClass = isSuperadmin ? 'text-primary' : isAdminMP ? 'text-orange-500' : 'text-emerald-500';
   const adminBgClass = isSuperadmin ? 'bg-primary/10' : isAdminMP ? 'bg-orange-500/10' : 'bg-emerald-500/10';
-  const adminRoleLabel = isSuperadmin ? 'Superadmin' : isAdminMP ? 'Admin MP' : 'Admin PP';
+  const adminRoleLabel = etiquetaRol(role);
 
   // Use cached supervisors hook
   const { data: supervisors } = useSupervisors();
   const { inventoryId } = useInventory();
+  const { data: subcategorias = [] } = useSubcategorias(inventoryId);
 
   const hasActiveFilters = filterTipo !== 'all' || filterSubcategoria || filterBodegaFisica !== 'all' || filterPunto !== 'all' || filterSupervisor !== 'all';
 
@@ -167,7 +174,7 @@ const GestionUbicacion: React.FC = () => {
 
   // Query from inventory_master so references without any location are still visible.
   const { data, isLoading, refetch, isFetching } = useQuery({
-    queryKey: ['admin-inventory', profile?.id, role, searchTerm, currentPage, filterTipo, filterSubcategoria, filterUbicacion, filterObservacion, filterSupervisor, inventoryId, vista, filterBodegaFisica, filterPunto],
+    queryKey: ['admin-inventory', profile?.id, role, searchTerm, currentPage, filterTipo, filterSubcategoria, filterUbicacion, filterObservacion, filterSupervisor, inventoryId, vista, filterBodegaFisica, filterPunto, adminsBodega?.mpIds.join(','), adminsBodega?.ppIds.join(',')],
     queryFn: async () => {
       const locationRelation = vista === 'cargadas' ? 'locations!inner' : 'locations';
 
@@ -197,11 +204,9 @@ const GestionUbicacion: React.FC = () => {
 
       // Role-based filtering on the reference bucket
       // Cada admin ve lo que se audita en su bodega: MP va en cualquiera; PP según el Control.
-      if (!isSuperadmin && isAdminMP) {
-        query = query.or('material_type.eq.MP,control.not.is.null');
-      }
-      if (!isSuperadmin && isAdminPP) {
-        query = query.or('material_type.eq.MP,control.is.null');
+      // "Sin ubicación" lista solo las referencias propias de la bodega (una MP sin ubicar es de Almacén).
+      if (miBodega) {
+        query = query.or(vista === 'sin' ? filtroMaestraPropia(miBodega) : filtroMaestraBodega(miBodega));
       }
       if (vista === 'sin') {
         query = query.is('locations', null).gt('cant_total_erp', 0);
@@ -219,7 +224,7 @@ const GestionUbicacion: React.FC = () => {
 
       // Location-specific filters (only apply when there is at least one matching location)
       if (filterSubcategoria) {
-        query = query.ilike('locations.subcategoria', `%${filterSubcategoria}%`);
+        query = query.ilike('locations.subcategoria', filterSubcategoria);
       }
       if (filterBodegaFisica !== 'all') {
         query = query.ilike('locations.location_name', filterBodegaFisica);
@@ -253,10 +258,10 @@ const GestionUbicacion: React.FC = () => {
         const control = inv.control as string | null;
         const allLocations: LocationData[] = (inv.locations || []) as LocationData[];
 
-        // Non-superadmin admins only see locations assigned to them (defensive).
-        const visibleLocations = isSuperadmin
+        // Cada admin ve solo las ubicaciones de su bodega de auditoría.
+        const visibleLocations = !miBodega
           ? allLocations
-          : allLocations.filter((loc) => !loc.assigned_admin_id || loc.assigned_admin_id === profile?.id);
+          : allLocations.filter((loc) => ubicacionEnBodega(loc, { material_type, control }, miBodega, adminsBodega));
 
         if (visibleLocations.length === 0) {
           if (vista === 'cargadas') return;
@@ -352,7 +357,7 @@ const GestionUbicacion: React.FC = () => {
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const filtroRol = (q: any) =>
-    isSuperadmin ? q : q.or(isAdminMP ? 'material_type.eq.MP,control.not.is.null' : 'material_type.eq.MP,control.is.null');
+    miBodega ? q.or(filtroMaestraPropia(miBodega)) : q;
 
   // Referencias con saldo ERP que todavía no tienen ninguna ubicación
   const { data: sinUbicacion = 0 } = useQuery({
@@ -400,11 +405,11 @@ const GestionUbicacion: React.FC = () => {
 
       {/* Acciones */}
       <div className="flex flex-wrap items-center gap-3 mb-4">
-        <Button variant="outline" size="sm" onClick={() => setShowImportDialog(true)} className="gap-2">
+        <Button variant="outline" size="sm" onClick={() => setShowImportDialog(true)} className="gap-2" disabled={bloqueado} title={bloqueado ? motivo : undefined}>
           <Upload className="w-4 h-4" />
           Importar
         </Button>
-        <Button variant="outline" size="sm" onClick={() => setShowAdd(true)} className="gap-2">
+        <Button variant="outline" size="sm" onClick={() => setShowAdd(true)} className="gap-2" disabled={bloqueado} title={bloqueado ? motivo : undefined}>
           <Plus className="w-4 h-4" />
           Crear ubicación
         </Button>
@@ -483,12 +488,13 @@ const GestionUbicacion: React.FC = () => {
           {/* Subcategoría filter */}
           <div className="flex items-center gap-2">
             <span className="text-sm text-muted-foreground">Subcategoría:</span>
-            <Input
-              placeholder="Filtrar..."
-              value={filterSubcategoria}
-              onChange={(e) => { setFilterSubcategoria(e.target.value); setCurrentPage(1); }}
-              className="w-[140px] h-9"
-            />
+            <Select value={filterSubcategoria || 'all'} onValueChange={(v) => { setFilterSubcategoria(v === 'all' ? '' : v); setCurrentPage(1); }}>
+              <SelectTrigger className="w-[160px] h-9" aria-label="Subcategoría"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">Todas</SelectItem>
+                {subcategorias.map((sub) => <SelectItem key={sub} value={sub}>{sub}</SelectItem>)}
+              </SelectContent>
+            </Select>
           </div>
 
           {/* Bodega física */}
@@ -560,7 +566,7 @@ const GestionUbicacion: React.FC = () => {
                 <p className="text-sm text-muted-foreground">Usa Importar para cargar la plantilla, o Crear ubicación para agregarlas una por una.</p>
               )}
               {normalizarReferencia(searchTerm) && (
-                <Button variant="outline" className="mt-4" onClick={() => setNewReference(normalizarReferencia(searchTerm))}>
+                <Button variant="outline" className="mt-4" onClick={() => setNewReference(normalizarReferencia(searchTerm))} disabled={bloqueado} title={bloqueado ? motivo : undefined}>
                   <Plus className="w-4 h-4 mr-2" />
                   Crear referencia nueva '{normalizarReferencia(searchTerm)}'
                 </Button>
@@ -614,8 +620,9 @@ const GestionUbicacion: React.FC = () => {
                               variant="ghost"
                               size="icon"
                               onClick={() => handleAddLocation(row.referencia)}
+                              disabled={bloqueado}
                               className="text-primary hover:text-primary hover:bg-primary/10"
-                              title="Agregar ubicación"
+                              title={bloqueado ? motivo : 'Agregar ubicación'}
                             >
                               <Plus className="w-4 h-4" />
                             </Button>
@@ -654,6 +661,7 @@ const GestionUbicacion: React.FC = () => {
                           <TableCell className="py-1">
                             <div className="flex items-center gap-1">
                               <Select
+                                disabled={bloqueado}
                                 value={metodoActual}
                                 onValueChange={async (v) => {
                                   const metodo = v === SIN_METODO ? null : v;
@@ -704,14 +712,14 @@ const GestionUbicacion: React.FC = () => {
                         )}
                         {columnas.ve('activo') && (
                           <TableCell>
-                            <button type="button" onClick={() => handleSave(loc.id, 'activo', !(loc.activo ?? true))}>
+                            <button type="button" disabled={bloqueado} title={bloqueado ? motivo : undefined} onClick={() => handleSave(loc.id, 'activo', !(loc.activo ?? true))}>
                               <Badge variant={loc.activo === false ? 'outline' : 'default'}>{loc.activo === false ? 'NO' : 'SI'}</Badge>
                             </button>
                           </TableCell>
                         )}
                         {columnas.ve('terminado') && (
                           <TableCell>
-                            <button type="button" onClick={() => handleSave(loc.id, 'terminado', !(loc.terminado ?? false))}>
+                            <button type="button" disabled={bloqueado} title={bloqueado ? motivo : undefined} onClick={() => handleSave(loc.id, 'terminado', !(loc.terminado ?? false))}>
                               <Badge variant={loc.terminado ? 'default' : 'outline'}>{loc.terminado ? 'SI' : 'NO'}</Badge>
                             </button>
                           </TableCell>
@@ -731,8 +739,9 @@ const GestionUbicacion: React.FC = () => {
                                 variant="ghost"
                                 size="icon"
                                 onClick={() => handleAddLocation(row.referencia)}
+                                disabled={bloqueado}
                                 className="text-primary hover:text-primary hover:bg-primary/10"
-                                title="Agregar ubicación"
+                                title={bloqueado ? motivo : 'Agregar ubicación'}
                               >
                                 <Plus className="w-4 h-4" />
                               </Button>
@@ -741,9 +750,9 @@ const GestionUbicacion: React.FC = () => {
                               variant="ghost"
                               size="icon"
                               onClick={() => handleDeleteLocation(row.location!.id)}
-                              disabled={deleteLocationMutation.isPending}
+                              disabled={deleteLocationMutation.isPending || bloqueado}
                               className="text-destructive hover:text-destructive hover:bg-destructive/10"
-                              title="Eliminar ubicación"
+                              title={bloqueado ? motivo : 'Eliminar ubicación'}
                             >
                               <Trash2 className="w-4 h-4" />
                             </Button>
