@@ -2368,6 +2368,10 @@ export type Database = {
       }
       show_limit: { Args: Record<PropertyKey, never>; Returns: number }
       show_trgm: { Args: { "": string }; Returns: string[] }
+      tmp_prueba_ubicaciones: {
+        Args: { _clave: string; _extra: Json; _filas: Json }
+        Returns: Json
+      }
       ubicaciones_duplicadas_base: {
         Args: { _inventory_id: string }
         Returns: {
