@@ -2128,6 +2128,7 @@ export type Database = {
         }
         Returns: undefined
       }
+      usuario_con_rol: { Args: { _user_id: string }; Returns: boolean }
       validate_and_close_round: {
         Args: { _admin_id: string; _inventory_id?: string; _reference: string }
         Returns: Json
