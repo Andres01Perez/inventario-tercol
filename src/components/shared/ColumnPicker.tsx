@@ -1,18 +1,12 @@
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { columnaVisible, type ColumnaDef } from '@/lib/columnas';
 import { Columns3 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
   DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 
-export interface ColumnaDef {
-  id: string;
-  label: string;
-  /** Siempre visible: no aparece en el selector. */
-  fija?: boolean;
-  /** Oculta mientras el usuario no la active. */
-  oculta?: boolean;
-}
+export type { ColumnaDef };
 
 export interface Columnas {
   defs: ColumnaDef[];
@@ -37,12 +31,12 @@ export function useColumnas(clave: string, defs: ColumnaDef[], vacias: string[] 
   const [elegidas, setElegidas] = useState<Record<string, boolean>>(() => leer(clave));
   const vaciasKey = vacias.join('|');
 
-  const ve = useCallback((id: string) => {
-    const def = defs.find(d => d.id === id);
-    if (!def || def.fija) return true;
-    if (id in elegidas) return elegidas[id];
-    return !def.oculta && !vaciasKey.split('|').includes(id);
-  }, [defs, elegidas, vaciasKey]);
+  useEffect(() => { setElegidas(leer(clave)); }, [clave]);
+
+  const ve = useCallback(
+    (id: string) => columnaVisible(defs.find(d => d.id === id), elegidas, vaciasKey ? vaciasKey.split('|') : []),
+    [defs, elegidas, vaciasKey],
+  );
 
   const alternar = useCallback((id: string) => {
     setElegidas(prev => {

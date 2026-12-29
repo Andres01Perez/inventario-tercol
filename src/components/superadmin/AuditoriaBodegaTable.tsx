@@ -8,6 +8,9 @@ import { supabase } from '@/integrations/supabase/client';
 import { useInventory } from '@/contexts/InventoryContext';
 import { groupLocationsByBodega } from '@/lib/groupLocations';
 import { useAuth } from '@/contexts/AuthContext';
+import ColumnPicker, { useColumnas } from '@/components/shared/ColumnPicker';
+import { claveColumnas } from '@/lib/columnas';
+import { useColumnasVaciasAuditoria } from '@/hooks/useColumnasVaciasAuditoria';
 import { useAjustesVigentes } from '@/hooks/useAjustesCierre';
 import { toast } from 'sonner';
 import {
@@ -111,6 +114,22 @@ interface GroupedRef {
   descuadreValor: number | null;
 }
 
+const COLUMNAS_BODEGA = [
+  { id: 'referencia', label: 'Referencia', fija: true },
+  { id: 'info', label: 'Info' },
+  { id: 'erp', label: 'ERP' },
+  { id: 'c1', label: 'C1' },
+  { id: 'c2', label: 'C2' },
+  { id: 'c3', label: 'C3' },
+  { id: 'c4', label: 'C4' },
+  { id: 'c5', label: 'C5' },
+  { id: 'validado', label: 'Validado' },
+  { id: 'desc_und', label: 'Desc. (und)' },
+  { id: 'desc_valor', label: 'Desc. ($)' },
+  { id: 'estado', label: 'Estado' },
+  { id: 'ronda', label: 'Ronda' },
+];
+
 const STATUS_CONFIG: Record<string, { label: string; className: string }> = {
   pendiente: { label: 'Pendiente', className: 'bg-yellow-100 text-yellow-800 border-yellow-300 dark:bg-yellow-900/30 dark:text-yellow-400 dark:border-yellow-700' },
   auditado: { label: 'Auditado', className: 'bg-green-100 text-green-800 border-green-300 dark:bg-green-900/30 dark:text-green-400 dark:border-green-700' },
@@ -159,6 +178,8 @@ const AuditoriaBodegaTable: React.FC<Props> = ({ bodega, materialType }) => {
   const queryClient = useQueryClient();
   const { inventoryId, isReadOnly } = useInventory();
   const { isExporting, exportAuditoriaBodega } = useExportToExcel();
+  const vacias = useColumnasVaciasAuditoria('mppp', inventoryId, materialType);
+  const columnas = useColumnas(claveColumnas(`auditoria-${bodega}`, user?.id), COLUMNAS_BODEGA, vacias);
   const { data: creadasEnConteo = [] } = useReferenciasCreadas(inventoryId, 'mppp');
   const refsCreadas = React.useMemo(() => new Set(creadasEnConteo.map(r => r.referencia)), [creadasEnConteo]);
   const [searchParams] = useSearchParams();
@@ -792,17 +813,20 @@ const AuditoriaBodegaTable: React.FC<Props> = ({ bodega, materialType }) => {
           </span>
           {hasMultipleLocations && <Badge variant="secondary" className="text-xs flex-shrink-0">{group.displayRows.length}</Badge>}
         </div>
+        {columnas.ve('info') && (
         <div className="w-[50px] min-w-[50px] px-2" onClick={(e) => e.stopPropagation()}>
           {!hasMultipleLocations && <LocationInfoPopover row={row} />}
         </div>
-        <div className="w-[90px] min-w-[90px] px-2 text-right font-bold">{formatQty(group.bodegaErp)}</div>
-        <div className="w-[60px] min-w-[60px] px-2 text-right">{renderCountCell(group.totals.c1, group.bodegaErp, 1, group.bodegaRound)}</div>
-        <div className="w-[60px] min-w-[60px] px-2 text-right">{renderCountCell(group.totals.c2, group.bodegaErp, 2, group.bodegaRound)}</div>
-        <div className="w-[60px] min-w-[60px] px-2 text-right">{renderCountCell(group.totals.c3, group.bodegaErp, 3, group.bodegaRound)}</div>
-        <div className="w-[60px] min-w-[60px] px-2 text-right">{renderCountCell(group.totals.c4, group.bodegaErp, 4, group.bodegaRound)}</div>
-        <div className="w-[60px] min-w-[60px] px-2 text-right">{renderCountCell(group.totals.c5, group.bodegaErp, 5, group.bodegaRound)}</div>
-        <div className="w-[90px] min-w-[90px] px-2 text-right font-medium">{group.totalValidado ? formatQty(group.totalValidado) : '-'}</div>
-        <div className="w-[90px] min-w-[90px] px-2 text-right">{renderDescuadre(group)}</div>
+        )}
+        {columnas.ve('erp') && <div className="w-[90px] min-w-[90px] px-2 text-right font-bold">{formatQty(group.bodegaErp)}</div>}
+        {columnas.ve('c1') && <div className="w-[60px] min-w-[60px] px-2 text-right">{renderCountCell(group.totals.c1, group.bodegaErp, 1, group.bodegaRound)}</div>}
+        {columnas.ve('c2') && <div className="w-[60px] min-w-[60px] px-2 text-right">{renderCountCell(group.totals.c2, group.bodegaErp, 2, group.bodegaRound)}</div>}
+        {columnas.ve('c3') && <div className="w-[60px] min-w-[60px] px-2 text-right">{renderCountCell(group.totals.c3, group.bodegaErp, 3, group.bodegaRound)}</div>}
+        {columnas.ve('c4') && <div className="w-[60px] min-w-[60px] px-2 text-right">{renderCountCell(group.totals.c4, group.bodegaErp, 4, group.bodegaRound)}</div>}
+        {columnas.ve('c5') && <div className="w-[60px] min-w-[60px] px-2 text-right">{renderCountCell(group.totals.c5, group.bodegaErp, 5, group.bodegaRound)}</div>}
+        {columnas.ve('validado') && <div className="w-[90px] min-w-[90px] px-2 text-right font-medium">{group.totalValidado ? formatQty(group.totalValidado) : '-'}</div>}
+        {columnas.ve('desc_und') && <div className="w-[90px] min-w-[90px] px-2 text-right">{renderDescuadre(group)}</div>}
+        {columnas.ve('desc_valor') && (
         <div className="w-[120px] min-w-[120px] px-2 text-right text-sm">
           {group.costoUnitario === null || group.costoUnitario === 0 ? (
             <span className="text-muted-foreground" title="Sin costo cargado en la maestra">sin costo</span>
@@ -812,8 +836,9 @@ const AuditoriaBodegaTable: React.FC<Props> = ({ bodega, materialType }) => {
             </span>
           )}
         </div>
-        <div className="w-[110px] min-w-[110px] px-2">{getStatusBadge(group.bodegaStatus)}</div>
-        <div className="w-[60px] min-w-[60px] px-2 text-center text-sm text-muted-foreground">C{group.bodegaRound}</div>
+        )}
+        {columnas.ve('estado') && <div className="w-[110px] min-w-[110px] px-2">{getStatusBadge(group.bodegaStatus)}</div>}
+        {columnas.ve('ronda') && <div className="w-[60px] min-w-[60px] px-2 text-center text-sm text-muted-foreground">C{group.bodegaRound}</div>}
         {canEdit && (
         <div className="w-[50px] min-w-[50px] px-2" onClick={(e) => e.stopPropagation()}>
           <DropdownMenu>
@@ -889,18 +914,18 @@ const AuditoriaBodegaTable: React.FC<Props> = ({ bodega, materialType }) => {
             {isValidated && <Badge className="bg-green-500/20 text-green-600 border-green-500/30 text-[10px] gap-1"><CheckCircle2 className="w-3 h-3" />C{row.validatedAtRound}</Badge>}
           </div>
         </div>
-        <div className="w-[50px] min-w-[50px] px-2"><LocationInfoPopover row={row} /></div>
-        <div className="w-[90px] min-w-[90px] px-2 text-right text-muted-foreground">-</div>
-        <div className="w-[60px] min-w-[60px] px-2 text-right">{renderCountCell(row.counts.c1, row.bodegaErp, 1, row.bodegaRound, row.discoveredAtRound)}</div>
-        <div className="w-[60px] min-w-[60px] px-2 text-right">{renderCountCell(row.counts.c2, row.bodegaErp, 2, row.bodegaRound, row.discoveredAtRound)}</div>
-        <div className="w-[60px] min-w-[60px] px-2 text-right">{renderCountCell(row.counts.c3, row.bodegaErp, 3, row.bodegaRound, row.discoveredAtRound)}</div>
-        <div className="w-[60px] min-w-[60px] px-2 text-right">{renderCountCell(row.counts.c4, row.bodegaErp, 4, row.bodegaRound, row.discoveredAtRound)}</div>
-        <div className="w-[60px] min-w-[60px] px-2 text-right">{renderCountCell(row.counts.c5, row.bodegaErp, 5, row.bodegaRound, row.discoveredAtRound)}</div>
-        <div className="w-[90px] min-w-[90px] px-2 text-right">{row.validatedQuantity !== null ? formatQty(row.validatedQuantity) : '-'}</div>
-        <div className="w-[90px] min-w-[90px] px-2 text-right text-muted-foreground text-xs truncate" title={row.validationReason || ''}>{row.validationReason || '-'}</div>
-        <div className="w-[120px] min-w-[120px] px-2"></div>
-        <div className="w-[110px] min-w-[110px] px-2"></div>
-        <div className="w-[60px] min-w-[60px] px-2"></div>
+        {columnas.ve('info') && <div className="w-[50px] min-w-[50px] px-2"><LocationInfoPopover row={row} /></div>}
+        {columnas.ve('erp') && <div className="w-[90px] min-w-[90px] px-2 text-right text-muted-foreground">-</div>}
+        {columnas.ve('c1') && <div className="w-[60px] min-w-[60px] px-2 text-right">{renderCountCell(row.counts.c1, row.bodegaErp, 1, row.bodegaRound, row.discoveredAtRound)}</div>}
+        {columnas.ve('c2') && <div className="w-[60px] min-w-[60px] px-2 text-right">{renderCountCell(row.counts.c2, row.bodegaErp, 2, row.bodegaRound, row.discoveredAtRound)}</div>}
+        {columnas.ve('c3') && <div className="w-[60px] min-w-[60px] px-2 text-right">{renderCountCell(row.counts.c3, row.bodegaErp, 3, row.bodegaRound, row.discoveredAtRound)}</div>}
+        {columnas.ve('c4') && <div className="w-[60px] min-w-[60px] px-2 text-right">{renderCountCell(row.counts.c4, row.bodegaErp, 4, row.bodegaRound, row.discoveredAtRound)}</div>}
+        {columnas.ve('c5') && <div className="w-[60px] min-w-[60px] px-2 text-right">{renderCountCell(row.counts.c5, row.bodegaErp, 5, row.bodegaRound, row.discoveredAtRound)}</div>}
+        {columnas.ve('validado') && <div className="w-[90px] min-w-[90px] px-2 text-right">{row.validatedQuantity !== null ? formatQty(row.validatedQuantity) : '-'}</div>}
+        {columnas.ve('desc_und') && <div className="w-[90px] min-w-[90px] px-2 text-right text-muted-foreground text-xs truncate" title={row.validationReason || ''}>{row.validationReason || '-'}</div>}
+        {columnas.ve('desc_valor') && <div className="w-[120px] min-w-[120px] px-2"></div>}
+        {columnas.ve('estado') && <div className="w-[110px] min-w-[110px] px-2"></div>}
+        {columnas.ve('ronda') && <div className="w-[60px] min-w-[60px] px-2"></div>}
         {canEdit && <div className="w-[50px] min-w-[50px] px-2"></div>}
       </div>
     );
@@ -977,6 +1002,7 @@ const AuditoriaBodegaTable: React.FC<Props> = ({ bodega, materialType }) => {
             {isExporting ? 'Exportando...' : 'Exportar'}
           </Button>
           <ExportarAMontarButton ambito="mp_pp" />
+          <ColumnPicker columnas={columnas} />
           {isFetching && !isFetchingNextPage && (
             <div className="flex items-center gap-2 text-sm text-muted-foreground">
               <Loader2 className="w-4 h-4 animate-spin" />Actualizando...
@@ -991,18 +1017,18 @@ const AuditoriaBodegaTable: React.FC<Props> = ({ bodega, materialType }) => {
           <div className="min-w-fit">
             <div className="flex items-center bg-muted/50 border-b border-border font-semibold text-sm">
               <div className="w-[240px] min-w-[240px] px-3 sticky left-0 z-10 bg-card py-3">Referencia</div>
-              <div className="w-[50px] min-w-[50px] px-2 py-3">Info</div>
-              <div className="w-[90px] min-w-[90px] px-2 py-3 text-right">ERP {bodega === 'almacen' ? 'Alm' : 'Planta'}</div>
-              <div className="w-[60px] min-w-[60px] px-2 py-3 text-right">C1</div>
-              <div className="w-[60px] min-w-[60px] px-2 py-3 text-right">C2</div>
-              <div className="w-[60px] min-w-[60px] px-2 py-3 text-right">C3</div>
-              <div className="w-[60px] min-w-[60px] px-2 py-3 text-right">C4</div>
-              <div className="w-[60px] min-w-[60px] px-2 py-3 text-right">C5</div>
-              <div className="w-[90px] min-w-[90px] px-2 py-3 text-right">Validado</div>
-              <div className="w-[90px] min-w-[90px] px-2 py-3 text-right">Desc. (und)</div>
-              <div className="w-[120px] min-w-[120px] px-2 py-3 text-right">Desc. ($)</div>
-              <div className="w-[110px] min-w-[110px] px-2 py-3">Estado</div>
-              <div className="w-[60px] min-w-[60px] px-2 py-3 text-center">Ronda</div>
+              {columnas.ve('info') && <div className="w-[50px] min-w-[50px] px-2 py-3">Info</div>}
+              {columnas.ve('erp') && <div className="w-[90px] min-w-[90px] px-2 py-3 text-right">ERP {bodega === 'almacen' ? 'Alm' : 'Planta'}</div>}
+              {columnas.ve('c1') && <div className="w-[60px] min-w-[60px] px-2 py-3 text-right">C1</div>}
+              {columnas.ve('c2') && <div className="w-[60px] min-w-[60px] px-2 py-3 text-right">C2</div>}
+              {columnas.ve('c3') && <div className="w-[60px] min-w-[60px] px-2 py-3 text-right">C3</div>}
+              {columnas.ve('c4') && <div className="w-[60px] min-w-[60px] px-2 py-3 text-right">C4</div>}
+              {columnas.ve('c5') && <div className="w-[60px] min-w-[60px] px-2 py-3 text-right">C5</div>}
+              {columnas.ve('validado') && <div className="w-[90px] min-w-[90px] px-2 py-3 text-right">Validado</div>}
+              {columnas.ve('desc_und') && <div className="w-[90px] min-w-[90px] px-2 py-3 text-right">Desc. (und)</div>}
+              {columnas.ve('desc_valor') && <div className="w-[120px] min-w-[120px] px-2 py-3 text-right">Desc. ($)</div>}
+              {columnas.ve('estado') && <div className="w-[110px] min-w-[110px] px-2 py-3">Estado</div>}
+              {columnas.ve('ronda') && <div className="w-[60px] min-w-[60px] px-2 py-3 text-center">Ronda</div>}
               {canEdit && <div className="w-[50px] min-w-[50px] px-2 py-3">Acción</div>}
             </div>
 

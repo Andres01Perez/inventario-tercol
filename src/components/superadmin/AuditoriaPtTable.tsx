@@ -6,6 +6,9 @@ import { useReferenciasCreadas } from '@/hooks/useReferenciasCreadas';
 import { supabase } from '@/integrations/supabase/client';
 import { useInventory } from '@/contexts/InventoryContext';
 import { useAuth } from '@/contexts/AuthContext';
+import ColumnPicker, { useColumnas } from '@/components/shared/ColumnPicker';
+import { claveColumnas } from '@/lib/columnas';
+import { useColumnasVaciasAuditoria } from '@/hooks/useColumnasVaciasAuditoria';
 import { toast } from 'sonner';
 import {
   Search,
@@ -98,6 +101,21 @@ interface PtGroupedRef {
   descuadre: number;
 }
 
+const COLUMNAS_PT = [
+  { id: 'referencia', label: 'Referencia', fija: true },
+  { id: 'descripcion', label: 'Descripción / Ubicación' },
+  { id: 'erp', label: 'ERP' },
+  { id: 'c1', label: 'C1' },
+  { id: 'c2', label: 'C2' },
+  { id: 'c3', label: 'C3' },
+  { id: 'c4', label: 'C4' },
+  { id: 'validado', label: 'Validado' },
+  { id: 'desc_und', label: 'Desc. (und)' },
+  { id: 'desc_valor', label: 'Desc. ($)' },
+  { id: 'estado', label: 'Estado' },
+  { id: 'ronda', label: 'Ronda' },
+];
+
 const STATUS_CONFIG: Record<string, { label: string; className: string }> = {
   pendiente: { label: 'Pendiente', className: 'bg-yellow-100 text-yellow-800 border-yellow-300 dark:bg-yellow-900/30 dark:text-yellow-400 dark:border-yellow-700' },
   auditado: { label: 'Auditado', className: 'bg-green-100 text-green-800 border-green-300 dark:bg-green-900/30 dark:text-green-400 dark:border-green-700' },
@@ -139,6 +157,8 @@ const AuditoriaPtTable: React.FC = () => {
   const { data: creadasEnConteo = [] } = useReferenciasCreadas(inventoryId, 'pt');
   const refsCreadas = React.useMemo(() => new Set(creadasEnConteo.map(r => r.referencia)), [creadasEnConteo]);
   const { isExporting, exportAuditoriaPT } = useExportToExcel();
+  const vacias = useColumnasVaciasAuditoria('pt', inventoryId);
+  const columnas = useColumnas(claveColumnas('auditoria-pt', user?.id), COLUMNAS_PT, vacias);
   const [searchParams] = useSearchParams();
   const initialStatus = searchParams.get('status') || 'all';
   const initialRef = searchParams.get('search') || searchParams.get('ref') || '';
@@ -626,22 +646,25 @@ const AuditoriaPtTable: React.FC = () => {
         className={`flex items-center min-h-11 py-1 border-b border-border hover:bg-muted/30 ${hasLocations ? 'cursor-pointer' : ''}`}
         onClick={() => hasLocations && toggleExpand(group.referencia)}
       >
-        <div className="w-[240px] min-w-[240px] px-3 font-medium flex items-center gap-2">
+        <div className="w-[240px] min-w-[240px] px-3 sticky left-0 z-10 bg-card font-medium flex items-center gap-2">
           {hasLocations && (isExpanded ? <ChevronDown className="w-4 h-4 text-muted-foreground flex-shrink-0" /> : <ChevronRight className="w-4 h-4 text-muted-foreground flex-shrink-0" />)}
           <span className="break-words whitespace-normal leading-tight">{group.referencia}
             {refsCreadas.has(group.referencia) && <Badge variant="outline" className="block w-fit mt-1 text-xs border-amber-500/40 text-amber-700 dark:text-amber-400">Nueva</Badge>}
           </span>
           {group.rows.length > 0 && <Badge variant="secondary" className="text-xs flex-shrink-0">{group.rows.length}</Badge>}
         </div>
+        {columnas.ve('descripcion') && (
         <div className="w-[220px] min-w-[220px] px-2 text-sm text-muted-foreground truncate" title={group.descripcion || ''}>
           {group.descripcion || '-'}
         </div>
-        <div className="w-[100px] min-w-[100px] px-2 text-right font-bold">{formatQty(group.erp)}</div>
-        <div className="w-[70px] min-w-[70px] px-2 text-right">{renderCountCell(group.totals.c1, group.erp, 1, group.round)}</div>
-        <div className="w-[70px] min-w-[70px] px-2 text-right">{renderCountCell(group.totals.c2, group.erp, 2, group.round)}</div>
-        <div className="w-[70px] min-w-[70px] px-2 text-right">{renderCountCell(group.totals.c3, group.erp, 3, group.round)}</div>
-        <div className="w-[70px] min-w-[70px] px-2 text-right">{renderCountCell(group.totals.c4, group.erp, 4, group.round)}</div>
-        <div className="w-[90px] min-w-[90px] px-2 text-right font-medium">{hasValidation ? formatQty(group.totalValidado) : '-'}</div>
+        )}
+        {columnas.ve('erp') && <div className="w-[100px] min-w-[100px] px-2 text-right font-bold">{formatQty(group.erp)}</div>}
+        {columnas.ve('c1') && <div className="w-[70px] min-w-[70px] px-2 text-right">{renderCountCell(group.totals.c1, group.erp, 1, group.round)}</div>}
+        {columnas.ve('c2') && <div className="w-[70px] min-w-[70px] px-2 text-right">{renderCountCell(group.totals.c2, group.erp, 2, group.round)}</div>}
+        {columnas.ve('c3') && <div className="w-[70px] min-w-[70px] px-2 text-right">{renderCountCell(group.totals.c3, group.erp, 3, group.round)}</div>}
+        {columnas.ve('c4') && <div className="w-[70px] min-w-[70px] px-2 text-right">{renderCountCell(group.totals.c4, group.erp, 4, group.round)}</div>}
+        {columnas.ve('validado') && <div className="w-[90px] min-w-[90px] px-2 text-right font-medium">{hasValidation ? formatQty(group.totalValidado) : '-'}</div>}
+        {columnas.ve('desc_und') && (
         <div className="w-[90px] min-w-[90px] px-2 text-right">
           {hasValidation ? (
             <span className={`font-medium ${descuadreColorClass(group.descuadre)}`}>
@@ -651,9 +674,10 @@ const AuditoriaPtTable: React.FC = () => {
             <span className="text-muted-foreground">—</span>
           )}
         </div>
-        <div className="w-[110px] min-w-[110px] px-2 text-right text-sm text-muted-foreground" title="PT aún no tiene costo unitario cargado">—</div>
-        <div className="w-[110px] min-w-[110px] px-2">{getStatusBadge(group.status)}</div>
-        <div className="w-[60px] min-w-[60px] px-2 text-center text-sm text-muted-foreground">C{group.round}</div>
+        )}
+        {columnas.ve('desc_valor') && <div className="w-[110px] min-w-[110px] px-2 text-right text-sm text-muted-foreground" title="PT aún no tiene costo unitario cargado">—</div>}
+        {columnas.ve('estado') && <div className="w-[110px] min-w-[110px] px-2">{getStatusBadge(group.status)}</div>}
+        {columnas.ve('ronda') && <div className="w-[60px] min-w-[60px] px-2 text-center text-sm text-muted-foreground">C{group.round}</div>}
         {canEdit && (
         <div className="w-[50px] min-w-[50px] px-2" onClick={(e) => e.stopPropagation()}>
           <DropdownMenu>
@@ -721,13 +745,14 @@ const AuditoriaPtTable: React.FC = () => {
         key={row.locationId}
         className={`flex items-center min-h-11 py-1 border-b border-border ${isValidated ? 'bg-green-500/10' : isDiscovered ? 'bg-amber-500/10' : 'bg-muted/20'} hover:bg-muted/40`}
       >
-        <div className="w-[240px] min-w-[240px] px-3 pl-8">
+        <div className="w-[240px] min-w-[240px] px-3 sticky left-0 z-10 bg-card pl-8">
           <div className="flex items-center gap-2 flex-wrap">
             <span className="text-muted-foreground text-sm">{subIndex === group.rows.length - 1 ? '└' : '├'} Piso {row.piso}</span>
             {isDiscovered && <Badge className="bg-amber-500/20 text-amber-600 border-amber-500/30 text-[10px]">C{row.discoveredAtRound}</Badge>}
             {isValidated && <Badge className="bg-green-500/20 text-green-600 border-green-500/30 text-[10px] gap-1"><CheckCircle2 className="w-3 h-3" />C{row.validatedAtRound}</Badge>}
           </div>
         </div>
+        {columnas.ve('descripcion') && (
         <div className="w-[220px] min-w-[220px] px-2 text-sm text-muted-foreground flex items-center gap-2 truncate">
           <LocationInfoPopover row={row} />
           <span className="truncate">
@@ -735,16 +760,17 @@ const AuditoriaPtTable: React.FC = () => {
             {row.ue ? ` · U.E ${row.ue}` : ''}
           </span>
         </div>
-        <div className="w-[100px] min-w-[100px] px-2 text-right text-muted-foreground">-</div>
-        <div className="w-[70px] min-w-[70px] px-2 text-right">{renderCountCell(row.counts.c1, group.erp, 1, group.round, row.discoveredAtRound)}</div>
-        <div className="w-[70px] min-w-[70px] px-2 text-right">{renderCountCell(row.counts.c2, group.erp, 2, group.round, row.discoveredAtRound)}</div>
-        <div className="w-[70px] min-w-[70px] px-2 text-right">{renderCountCell(row.counts.c3, group.erp, 3, group.round, row.discoveredAtRound)}</div>
-        <div className="w-[70px] min-w-[70px] px-2 text-right">{renderCountCell(row.counts.c4, group.erp, 4, group.round, row.discoveredAtRound)}</div>
-        <div className="w-[90px] min-w-[90px] px-2 text-right">{row.validatedQuantity !== null ? formatQty(row.validatedQuantity) : '-'}</div>
-        <div className="w-[90px] min-w-[90px] px-2 text-right text-muted-foreground text-xs truncate" title={row.validationReason || ''}>{row.validationReason || '-'}</div>
-        <div className="w-[110px] min-w-[110px] px-2"></div>
-        <div className="w-[110px] min-w-[110px] px-2"></div>
-        <div className="w-[60px] min-w-[60px] px-2"></div>
+        )}
+        {columnas.ve('erp') && <div className="w-[100px] min-w-[100px] px-2 text-right text-muted-foreground">-</div>}
+        {columnas.ve('c1') && <div className="w-[70px] min-w-[70px] px-2 text-right">{renderCountCell(row.counts.c1, group.erp, 1, group.round, row.discoveredAtRound)}</div>}
+        {columnas.ve('c2') && <div className="w-[70px] min-w-[70px] px-2 text-right">{renderCountCell(row.counts.c2, group.erp, 2, group.round, row.discoveredAtRound)}</div>}
+        {columnas.ve('c3') && <div className="w-[70px] min-w-[70px] px-2 text-right">{renderCountCell(row.counts.c3, group.erp, 3, group.round, row.discoveredAtRound)}</div>}
+        {columnas.ve('c4') && <div className="w-[70px] min-w-[70px] px-2 text-right">{renderCountCell(row.counts.c4, group.erp, 4, group.round, row.discoveredAtRound)}</div>}
+        {columnas.ve('validado') && <div className="w-[90px] min-w-[90px] px-2 text-right">{row.validatedQuantity !== null ? formatQty(row.validatedQuantity) : '-'}</div>}
+        {columnas.ve('desc_und') && <div className="w-[90px] min-w-[90px] px-2 text-right text-muted-foreground text-xs truncate" title={row.validationReason || ''}>{row.validationReason || '-'}</div>}
+        {columnas.ve('desc_valor') && <div className="w-[110px] min-w-[110px] px-2"></div>}
+        {columnas.ve('estado') && <div className="w-[110px] min-w-[110px] px-2"></div>}
+        {columnas.ve('ronda') && <div className="w-[60px] min-w-[60px] px-2"></div>}
         {canEdit && <div className="w-[50px] min-w-[50px] px-2"></div>}
       </div>
     );
@@ -813,6 +839,7 @@ const AuditoriaPtTable: React.FC = () => {
             {isExporting ? 'Exportando...' : 'Exportar'}
           </Button>
           <ExportarAMontarButton ambito="pt" />
+          <ColumnPicker columnas={columnas} />
           {isFetching && !isFetchingNextPage && (
             <div className="flex items-center gap-2 text-sm text-muted-foreground">
               <Loader2 className="w-4 h-4 animate-spin" />Actualizando...
@@ -826,18 +853,18 @@ const AuditoriaPtTable: React.FC = () => {
         <ScrollArea className="w-full">
           <div className="min-w-fit">
             <div className="flex items-center bg-muted/50 border-b border-border font-semibold text-sm">
-              <div className="w-[240px] min-w-[240px] px-3 py-3">Referencia</div>
-              <div className="w-[220px] min-w-[220px] px-2 py-3">Descripción / Ubicación</div>
-              <div className="w-[100px] min-w-[100px] px-2 py-3 text-right">ERP</div>
-              <div className="w-[70px] min-w-[70px] px-2 py-3 text-right">C1</div>
-              <div className="w-[70px] min-w-[70px] px-2 py-3 text-right">C2</div>
-              <div className="w-[70px] min-w-[70px] px-2 py-3 text-right">C3</div>
-              <div className="w-[70px] min-w-[70px] px-2 py-3 text-right">C4</div>
-              <div className="w-[90px] min-w-[90px] px-2 py-3 text-right">Validado</div>
-              <div className="w-[90px] min-w-[90px] px-2 py-3 text-right">Desc. (und)</div>
-              <div className="w-[110px] min-w-[110px] px-2 py-3 text-right">Desc. ($)</div>
-              <div className="w-[110px] min-w-[110px] px-2 py-3">Estado</div>
-              <div className="w-[60px] min-w-[60px] px-2 py-3 text-center">Ronda</div>
+              <div className="w-[240px] min-w-[240px] px-3 sticky left-0 z-10 bg-card py-3">Referencia</div>
+              {columnas.ve('descripcion') && <div className="w-[220px] min-w-[220px] px-2 py-3">Descripción / Ubicación</div>}
+              {columnas.ve('erp') && <div className="w-[100px] min-w-[100px] px-2 py-3 text-right">ERP</div>}
+              {columnas.ve('c1') && <div className="w-[70px] min-w-[70px] px-2 py-3 text-right">C1</div>}
+              {columnas.ve('c2') && <div className="w-[70px] min-w-[70px] px-2 py-3 text-right">C2</div>}
+              {columnas.ve('c3') && <div className="w-[70px] min-w-[70px] px-2 py-3 text-right">C3</div>}
+              {columnas.ve('c4') && <div className="w-[70px] min-w-[70px] px-2 py-3 text-right">C4</div>}
+              {columnas.ve('validado') && <div className="w-[90px] min-w-[90px] px-2 py-3 text-right">Validado</div>}
+              {columnas.ve('desc_und') && <div className="w-[90px] min-w-[90px] px-2 py-3 text-right">Desc. (und)</div>}
+              {columnas.ve('desc_valor') && <div className="w-[110px] min-w-[110px] px-2 py-3 text-right">Desc. ($)</div>}
+              {columnas.ve('estado') && <div className="w-[110px] min-w-[110px] px-2 py-3">Estado</div>}
+              {columnas.ve('ronda') && <div className="w-[60px] min-w-[60px] px-2 py-3 text-center">Ronda</div>}
               {canEdit && <div className="w-[50px] min-w-[50px] px-2 py-3">Acción</div>}
             </div>
 
