@@ -6,6 +6,7 @@ import ReadOnlyBanner from '@/components/shared/ReadOnlyBanner';
 import InventorySelector from '@/components/shared/InventorySelector';
 import PtMasterImport from '@/components/pt/PtMasterImport';
 import PtBackupExport from '@/components/pt/PtBackupExport';
+import CargaErpAviso from '@/components/erp/CargaErpAviso';
 import ReferenciasCreadasPanel from '@/components/superadmin/ReferenciasCreadasPanel';
 
 import { useInventory } from '@/contexts/InventoryContext';
@@ -56,6 +57,7 @@ const MaestraPT: React.FC = () => {
 
 
         <ReadOnlyBanner />
+        <CargaErpAviso texto="Los saldos ERP de Producto Terminado ahora se cargan junto con MP, PP y proveedores, sin borrar la maestra PT." />
 
         <ReferenciasCreadasPanel familia="PT" />
 

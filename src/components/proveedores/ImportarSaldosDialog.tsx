@@ -15,6 +15,7 @@ import { parseSaldosNago, type SaldoNagoFila } from '@/lib/provParser';
 import { fetchCortesDeSesion, fetchProveedores, provRpc, type SaldosPreview } from '@/hooks/useProveedores';
 import { diasEntreCortes, DIAS_TOLERANCIA_CORTE } from '@/lib/provValidacion';
 import ProvErrorPanel from './ProvErrorPanel';
+import CargaErpAviso from '@/components/erp/CargaErpAviso';
 
 interface Props { open: boolean; onOpenChange: (o: boolean) => void; inventoryId: string }
 
@@ -104,6 +105,8 @@ const ImportarSaldosDialog: React.FC<Props> = ({ open, onOpenChange, inventoryId
             el mismo archivo, se actualiza y no se duplica.
           </DialogDescription>
         </DialogHeader>
+
+        <CargaErpAviso texto="Los saldos de proveedores ahora también entran con la hoja PROVEEDORES del archivo del ERP." />
 
         <div className="flex flex-wrap items-end gap-3">
           <div className="space-y-1">

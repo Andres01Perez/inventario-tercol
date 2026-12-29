@@ -16,6 +16,7 @@ import InventarioMP from "./pages/superadmin/InventarioMP";
 import InventarioPP from "./pages/superadmin/InventarioPP";
 import Usuarios from "./pages/superadmin/Usuarios";
 import ImportarMaestra from "./pages/superadmin/ImportarMaestra";
+import CargaErp from "./pages/superadmin/CargaErp";
 import Criticos from "./pages/superadmin/Criticos";
 import AuditoriaAlmacen from "./pages/superadmin/AuditoriaAlmacen";
 import AuditoriaPlanta from "./pages/superadmin/AuditoriaPlanta";
@@ -123,6 +124,14 @@ const App: React.FC = () => (
               element={
                 <ProtectedRoute allowedRoles={['superadmin']}>
                   <ImportarMaestra />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/superadmin/carga-erp"
+              element={
+                <ProtectedRoute allowedRoles={['superadmin']}>
+                  <CargaErp />
                 </ProtectedRoute>
               }
             />

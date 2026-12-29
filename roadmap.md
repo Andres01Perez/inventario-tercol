@@ -6,3 +6,5 @@
 - [ ] Zona Proveedores: probar con sesión de líder (supervisor) la captura y que no vea el ERP; probar con archivos reales de NAGO y de la plantilla de la empresa
 - [ ] Zona Proveedores: dejar la "Planilla para proveedor" idéntica a la plantilla original (espera el archivo de la empresa)
 - [ ] Zona Proveedores: revisar con sesión de superadmin las ventanas nuevas (aviso "cambia conteo", avisos de saldos y de fechas, "Vaciar zona de proveedores"); el servidor ya se probó
+- [ ] Carga ERP: abrir la pantalla con sesión de superadmin y hacer la carga real del archivo en "Prueba" (el servidor y la lectura del archivo ya se probaron; no hay sesión desde aquí)
+- [ ] Carga ERP: conectar las equivalencias de referencia a los importadores de ubicaciones y de costos (si el usuario lo pide)

@@ -269,6 +269,15 @@ const UnifiedDashboard: React.FC = () => {
       bgColor: 'bg-red-500/10',
       hoverBg: 'group-hover:bg-red-500',
     },
+    cargaErp: {
+      label: 'Carga ERP',
+      icon: FileSpreadsheet,
+      description: 'Saldos del ERP de MP, PP, PT y proveedores en un solo archivo',
+      onClick: () => navigate('/superadmin/carga-erp'),
+      iconColor: 'text-indigo-500',
+      bgColor: 'bg-indigo-500/10',
+      hoverBg: 'group-hover:bg-indigo-500',
+    },
     importar: { 
       label: 'Importar Maestra', 
       icon: Upload, 
@@ -468,6 +477,7 @@ const UnifiedDashboard: React.FC = () => {
         icon: Shield,
         actions: [
           baseActions.usuarios,
+          baseActions.cargaErp,
           baseActions.importar,
           baseActions.proveedores,
         ]

@@ -1963,7 +1963,6 @@ export type Database = {
         Args: { _inv: string; _j: Json; _ref: string }
         Returns: undefined
       }
-      erp__prueba_tmp: { Args: { _datos: Json; _token: string }; Returns: Json }
       erp_bodega: {
         Args: {
           _bodega: string

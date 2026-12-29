@@ -305,6 +305,24 @@ const MasterDataImport: React.FC = () => {
   const [familyCountsLoading, setFamilyCountsLoading] = useState(false);
 
   const hasOpenInventory = !!inventoryId && inventory?.status === 'abierto' && !isReadOnly;
+  // "Reemplazar familia" borra ubicaciones: queda deshabilitado cuando el inventario ya tiene ubicaciones o conteos.
+  const [replaceBloqueado, setReplaceBloqueado] = useState(true);
+  useEffect(() => {
+    let vigente = true;
+    setReplaceBloqueado(true);
+    if (!inventoryId) return;
+    (async () => {
+      const [loc, cnt] = await Promise.all([
+        supabase.from('locations').select('id', { count: 'exact', head: true }).eq('inventory_id', inventoryId),
+        supabase.from('inventory_counts').select('id', { count: 'exact', head: true }).eq('inventory_id', inventoryId),
+      ]);
+      if (vigente) setReplaceBloqueado(!!loc.error || !!cnt.error || (loc.count ?? 0) > 0 || (cnt.count ?? 0) > 0);
+    })();
+    return () => { vigente = false; };
+  }, [inventoryId]);
+  useEffect(() => {
+    if (replaceBloqueado && importMode === 'replace') setImportMode('new');
+  }, [replaceBloqueado, importMode]);
 
   const [state, setState] = useState<ImportState>('idle');
   const [progress, setProgress] = useState(0);
@@ -748,12 +766,17 @@ const MasterDataImport: React.FC = () => {
           disabled={state === 'importing'}
         >
           <div className="flex items-start gap-3">
-            <RadioGroupItem value="replace" id="mode-replace" className="mt-1" />
+            <RadioGroupItem value="replace" id="mode-replace" className="mt-1" disabled={replaceBloqueado} />
             <Label htmlFor="mode-replace" className="font-normal cursor-pointer">
               <span className="font-medium">Reemplazar familias del inventario abierto</span>
               <span className="block text-sm text-muted-foreground">
                 Solo se borra y vuelve a cargar la familia que elijas (MP o PP). La otra familia, la maestra PT y los inventarios históricos no se tocan.
               </span>
+              {replaceBloqueado && (
+                <span className="block text-sm text-amber-700 dark:text-amber-400">
+                  No disponible: este inventario ya tiene ubicaciones o conteos y reemplazar la familia los borraría. Usa Carga ERP, que solo actualiza los saldos.
+                </span>
+              )}
             </Label>
           </div>
           <div className="flex items-start gap-3">

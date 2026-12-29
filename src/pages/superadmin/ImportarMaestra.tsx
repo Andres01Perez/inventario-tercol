@@ -1,6 +1,7 @@
 import React from 'react';
 import AppLayout from '@/components/layout/AppLayout';
 import MasterDataImport from '@/components/superadmin/MasterDataImport';
+import CargaErpAviso from '@/components/erp/CargaErpAviso';
 
 const ImportarMaestra: React.FC = () => {
   return (
@@ -10,7 +11,10 @@ const ImportarMaestra: React.FC = () => {
       showBackButton={true}
       backPath="/dashboard"
     >
-      <MasterDataImport />
+      <div className="space-y-4">
+        <CargaErpAviso />
+        <MasterDataImport />
+      </div>
     </AppLayout>
   );
 };

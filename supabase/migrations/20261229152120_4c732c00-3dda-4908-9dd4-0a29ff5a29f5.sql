@@ -1,0 +1,1 @@
+DROP FUNCTION IF EXISTS public.erp__prueba_tmp(text, jsonb);

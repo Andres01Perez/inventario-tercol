@@ -115,7 +115,7 @@ describe('evaluación de la carga', () => {
     expect(evaluarCarga(a, hechos(), { ...base, referencias: { TIERRA03T: { accion: 'excluir', motivo: ' ' } } }).puedeAplicar).toBe(false);
     const ex = evaluarCarga(a, hechos(), { ...base, referencias: { TIERRA03T: { accion: 'excluir', motivo: 'No es nuestra' } } });
     expect(ex.puedeAplicar).toBe(true);
-    expect(ex.fuera.at(-1)).toMatchObject({ referencia: 'TIERRA03T', motivo: 'Excluida: No es nuestra' });
+    expect(ex.fuera[ex.fuera.length - 1]).toMatchObject({ referencia: 'TIERRA03T', motivo: 'Excluida: No es nuestra' });
   });
   it('una equivalencia guardada resuelve la referencia sin preguntar', () => {
     const e = evaluarCarga(completo(), hechos({ alias: [{ alias: 'TIERRA03T', referencia: 'BN07', familia: 'PP' }] }));
