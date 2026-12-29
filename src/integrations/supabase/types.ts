@@ -432,6 +432,187 @@ export type Database = {
           },
         ]
       }
+      erp_carga_detalle: {
+        Row: {
+          campo: string
+          carga_id: string
+          created_at: string
+          familia: string | null
+          id: number
+          insertada: boolean
+          proveedor_id: string | null
+          referencia: string
+          tabla: string
+          updated_at: string
+          valor_anterior: Json | null
+          valor_nuevo: Json | null
+        }
+        ComputedFields: never
+        Insert: {
+          campo: string
+          carga_id: string
+          created_at?: string
+          familia?: string | null
+          id?: never
+          insertada?: boolean
+          proveedor_id?: string | null
+          referencia: string
+          tabla: string
+          updated_at?: string
+          valor_anterior?: Json | null
+          valor_nuevo?: Json | null
+        }
+        Update: {
+          campo?: string
+          carga_id?: string
+          created_at?: string
+          familia?: string | null
+          id?: never
+          insertada?: boolean
+          proveedor_id?: string | null
+          referencia?: string
+          tabla?: string
+          updated_at?: string
+          valor_anterior?: Json | null
+          valor_nuevo?: Json | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "erp_carga_detalle_carga_id_fkey"
+            columns: ["carga_id"]
+            isOneToOne: false
+            referencedRelation: "erp_cargas"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      erp_cargas: {
+        Row: {
+          archivo: string | null
+          archivo_nombre: string | null
+          cambios: number
+          conciliacion: NonNullable<Json>
+          creado_por: string
+          created_at: string
+          estado: string
+          fecha_corte: string
+          id: string
+          inventory_id: string
+          modo: string
+          motivo_reversion: string | null
+          revertido_at: string | null
+          revertido_por: string | null
+          totales: NonNullable<Json>
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          archivo?: string | null
+          archivo_nombre?: string | null
+          cambios?: number
+          conciliacion?: NonNullable<Json>
+          creado_por: string
+          created_at?: string
+          estado?: string
+          fecha_corte: string
+          id?: string
+          inventory_id: string
+          modo: string
+          motivo_reversion?: string | null
+          revertido_at?: string | null
+          revertido_por?: string | null
+          totales?: NonNullable<Json>
+          updated_at?: string
+        }
+        Update: {
+          archivo?: string | null
+          archivo_nombre?: string | null
+          cambios?: number
+          conciliacion?: NonNullable<Json>
+          creado_por?: string
+          created_at?: string
+          estado?: string
+          fecha_corte?: string
+          id?: string
+          inventory_id?: string
+          modo?: string
+          motivo_reversion?: string | null
+          revertido_at?: string | null
+          revertido_por?: string | null
+          totales?: NonNullable<Json>
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "erp_cargas_inventory_id_fkey"
+            columns: ["inventory_id"]
+            isOneToOne: false
+            referencedRelation: "inventories"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      erp_saldos_excluidos: {
+        Row: {
+          carga_id: string
+          created_at: string
+          disponible: number
+          id: string
+          inventory_id: string
+          motivo: string
+          proveedor: string
+          referencia: string
+          reservada: number
+          tipo: string | null
+          total: number
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          carga_id: string
+          created_at?: string
+          disponible?: number
+          id?: string
+          inventory_id: string
+          motivo: string
+          proveedor: string
+          referencia: string
+          reservada?: number
+          tipo?: string | null
+          total?: number
+          updated_at?: string
+        }
+        Update: {
+          carga_id?: string
+          created_at?: string
+          disponible?: number
+          id?: string
+          inventory_id?: string
+          motivo?: string
+          proveedor?: string
+          referencia?: string
+          reservada?: number
+          tipo?: string | null
+          total?: number
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "erp_saldos_excluidos_carga_id_fkey"
+            columns: ["carga_id"]
+            isOneToOne: false
+            referencedRelation: "erp_cargas"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "erp_saldos_excluidos_inventory_id_fkey"
+            columns: ["inventory_id"]
+            isOneToOne: false
+            referencedRelation: "inventories"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       inventories: {
         Row: {
           created_at: string
@@ -555,6 +736,7 @@ export type Database = {
           creada_por: string | null
           created_at: string | null
           descripcion: string | null
+          erp_ausente: boolean
           inventory_id: string
           material_type: Database["public"]["Enums"]["material_type"]
           mo_costo: number | null
@@ -566,8 +748,9 @@ export type Database = {
           status_pl: string
           status_slug: string | null
           updated_at: string | null
+          erp__master_j: Json | null
         }
-        ComputedFields: never
+        ComputedFields: "erp__master_j"
         Insert: {
           assigned_admin_id?: string | null
           audit_round?: number | null
@@ -593,6 +776,7 @@ export type Database = {
           creada_por?: string | null
           created_at?: string | null
           descripcion?: string | null
+          erp_ausente?: boolean
           inventory_id?: string
           material_type: Database["public"]["Enums"]["material_type"]
           mo_costo?: number | null
@@ -630,6 +814,7 @@ export type Database = {
           creada_por?: string | null
           created_at?: string | null
           descripcion?: string | null
+          erp_ausente?: boolean
           inventory_id?: string
           material_type?: Database["public"]["Enums"]["material_type"]
           mo_costo?: number | null
@@ -884,6 +1069,7 @@ export type Database = {
         Row: {
           audit_round: number
           created_at: string
+          erp_ausente: boolean
           erp_disponible: number
           erp_reservada: number
           erp_total: number | null
@@ -904,6 +1090,7 @@ export type Database = {
         Insert: {
           audit_round?: number
           created_at?: string
+          erp_ausente?: boolean
           erp_disponible?: number
           erp_reservada?: number
           erp_total?: never
@@ -923,6 +1110,7 @@ export type Database = {
         Update: {
           audit_round?: number
           created_at?: string
+          erp_ausente?: boolean
           erp_disponible?: number
           erp_reservada?: number
           erp_total?: never
@@ -1308,6 +1496,7 @@ export type Database = {
           creada_por: string | null
           created_at: string
           descripcion: string | null
+          erp_ausente: boolean
           id: string
           inventory_id: string
           origen: string | null
@@ -1324,6 +1513,7 @@ export type Database = {
           creada_por?: string | null
           created_at?: string
           descripcion?: string | null
+          erp_ausente?: boolean
           id?: string
           inventory_id?: string
           origen?: string | null
@@ -1339,6 +1529,7 @@ export type Database = {
           creada_por?: string | null
           created_at?: string
           descripcion?: string | null
+          erp_ausente?: boolean
           id?: string
           inventory_id?: string
           origen?: string | null
@@ -1410,6 +1601,37 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      referencia_alias: {
+        Row: {
+          alias: string
+          creado_por: string | null
+          created_at: string
+          familia: string | null
+          id: string
+          referencia: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          alias: string
+          creado_por?: string | null
+          created_at?: string
+          familia?: string | null
+          id?: string
+          referencia: string
+          updated_at?: string
+        }
+        Update: {
+          alias?: string
+          creado_por?: string | null
+          created_at?: string
+          familia?: string | null
+          id?: string
+          referencia?: string
+          updated_at?: string
+        }
+        Relationships: []
       }
       task_statuses: {
         Row: {
@@ -1728,6 +1950,19 @@ export type Database = {
         Args: { _decisiones: Json; _inventory_id: string }
         Returns: Json
       }
+      erp__master_j: {
+        Args: {
+          m: Omit<
+            Database["public"]["Tables"]["inventory_master"]["Row"],
+            Database["public"]["Tables"]["inventory_master"]["ComputedFields"]
+          >
+        }
+        Returns: Json
+      }
+      erp__master_set: {
+        Args: { _inv: string; _j: Json; _ref: string }
+        Returns: undefined
+      }
       erp_bodega: {
         Args: {
           _bodega: string
@@ -1750,6 +1985,30 @@ export type Database = {
           _material_type: Database["public"]["Enums"]["material_type"]
         }
         Returns: number
+      }
+      erp_carga_aplicar: {
+        Args: {
+          _archivo: string
+          _archivo_nombre: string
+          _conciliacion: Json
+          _confirmacion: string
+          _datos: Json
+          _fecha_corte: string
+          _inventory_id: string
+          _modo: string
+          _nuevo: Json
+          _resoluciones: Json
+        }
+        Returns: Json
+      }
+      erp_carga_previsualizar: {
+        Args: { _inventory_id: string; _proveedores: Json; _referencias: Json }
+        Returns: Json
+      }
+      erp_carga_revalidar: { Args: { _carga_id: string }; Returns: Json }
+      erp_carga_revertir: {
+        Args: { _carga_id: string; _motivo: string }
+        Returns: Json
       }
       fusionar_referencia_creada: {
         Args: {
@@ -2054,6 +2313,10 @@ export type Database = {
       reporte_ubicaciones_duplicadas: {
         Args: { _inventory_id: string }
         Returns: Json
+      }
+      resolver_referencia: {
+        Args: { _inventory_id: string; _texto: string }
+        Returns: string
       }
       revalidate_reference: {
         Args: {
