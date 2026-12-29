@@ -2527,6 +2527,7 @@ export type Database = {
         | "admin_pp"
         | "supervisor"
         | "visualizador"
+        | "lider_proveedores"
       material_type: "MP" | "PP" | "PT"
     }
     CompositeTypes: {
@@ -2662,6 +2663,7 @@ export const Constants = {
         "admin_pp",
         "supervisor",
         "visualizador",
+        "lider_proveedores",
       ],
       material_type: ["MP", "PP", "PT"],
     },
