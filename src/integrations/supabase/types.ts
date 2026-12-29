@@ -853,6 +853,7 @@ export type Database = {
           discovered_at_round: number | null
           id: string
           inventory_id: string
+          lio_conteo: number | null
           location_detail: string | null
           location_name: string | null
           master_reference: string
@@ -878,6 +879,7 @@ export type Database = {
           discovered_at_round?: number | null
           id?: string
           inventory_id?: string
+          lio_conteo?: number | null
           location_detail?: string | null
           location_name?: string | null
           master_reference: string
@@ -902,6 +904,7 @@ export type Database = {
           discovered_at_round?: number | null
           id?: string
           inventory_id?: string
+          lio_conteo?: number | null
           location_detail?: string | null
           location_name?: string | null
           master_reference?: string
@@ -1601,6 +1604,34 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      puntos_conteo: {
+        Row: {
+          activo: boolean
+          bodega_fisica: string
+          created_at: string
+          id: string
+          punto: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          activo?: boolean
+          bodega_fisica: string
+          created_at?: string
+          id?: string
+          punto?: string
+          updated_at?: string
+        }
+        Update: {
+          activo?: boolean
+          bodega_fisica?: string
+          created_at?: string
+          id?: string
+          punto?: string
+          updated_at?: string
+        }
+        Relationships: []
       }
       referencia_alias: {
         Row: {
@@ -2365,6 +2396,15 @@ export type Database = {
           validado: number
           validado_ronda: number
         }[]
+      }
+      ubicaciones_importar: {
+        Args: {
+          _aplicar?: boolean
+          _archivo?: string
+          _filas: Json
+          _inventory_id: string
+        }
+        Returns: Json
       }
       ubicaciones_movibles: {
         Args: { _busqueda?: string; _inventory_id: string }
