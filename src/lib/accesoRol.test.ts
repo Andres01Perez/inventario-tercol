@@ -45,8 +45,12 @@ describe('Líder Proveedores', () => {
     expect(ROLES_LIDER_PROVEEDOR).not.toContain('visualizador');
   });
 
-  it('ve el ERP de sus proveedores; el líder de conteo no', () => {
-    expect(rolVeErpProveedores('lider_proveedores')).toBe(true);
+  it('cuenta a ciegas: no ve el ERP de sus proveedores, igual que el líder de conteo', () => {
+    expect(rolVeErpProveedores('lider_proveedores')).toBe(false);
     expect(rolVeErpProveedores('supervisor')).toBe(false);
+    expect(rolVeErpProveedores('superadmin')).toBe(true);
+    expect(rolVeErpProveedores('admin_mp')).toBe(true);
+    expect(rolVeErpProveedores('admin_pp')).toBe(true);
+    expect(rolVeErpProveedores('visualizador')).toBe(true);
   });
 });

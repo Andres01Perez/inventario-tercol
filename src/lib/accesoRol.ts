@@ -59,6 +59,6 @@ export const ROLES_LIDER_PROVEEDOR: RolApp[] = ['supervisor', 'lider_proveedores
 export const verComoExigeUsuario = (role: string | null | undefined): boolean =>
   role === 'supervisor' || role === 'lider_proveedores';
 
-/** Ve las cantidades ERP/NAGO en el conteo de proveedores (el líder de conteo no). */
+/** Ve las cantidades ERP/NAGO en el conteo de proveedores. Conteo ciego: ni el líder de conteo ni el Líder Proveedores. */
 export const rolVeErpProveedores = (role: string | null | undefined): boolean =>
-  !!role && role !== 'supervisor';
+  !!role && role !== 'supervisor' && role !== 'lider_proveedores';
