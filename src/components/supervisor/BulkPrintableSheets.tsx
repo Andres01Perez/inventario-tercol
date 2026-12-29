@@ -1,3 +1,4 @@
+import { textoMetodo } from '@/lib/metodoConteo';
 import React from 'react';
 import { createPortal } from 'react-dom';
 import {
@@ -18,6 +19,7 @@ export interface BulkLocationItem {
   observaciones: string | null;
   punto_referencia: string | null;
   metodo_conteo: string | null;
+  lio_conteo?: number | null;
   activo?: boolean | null;
   terminado?: boolean | null;
   inventory_master?: { referencia: string; material_type: string } | null;
@@ -120,7 +122,7 @@ const Sheets: React.FC<SheetsProps> = ({ groups, roundLabel, today, isLast }) =>
                 <td className="py-2 px-1 text-xs max-w-[100px] truncate">{loc.observaciones || '-'}</td>
                 <td className="py-2 px-1">{loc.location_name || '-'}</td>
                 <td className="py-2 px-1">{loc.location_detail || '-'}</td>
-                <td className="py-2 px-1">{loc.metodo_conteo || '-'}</td>
+                <td className="py-2 px-1">{textoMetodo(loc.metodo_conteo, loc.lio_conteo) || '-'}</td>
                 <td className="py-2 px-1 text-center">{loc.activo === false ? 'NO' : 'SI'}</td>
                 <td className="py-2 px-1 text-center">{loc.terminado ? 'SI' : 'NO'}</td>
                 <td className="py-2 px-1">

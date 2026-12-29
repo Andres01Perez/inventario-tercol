@@ -357,8 +357,8 @@ const AuditoriaPtKpiPanel: React.FC<Props> = ({ piso }) => {
     { label: 'Referencias PT', value: nf.format(data.totalRefs), hint: `${nf.format(data.activeLocations)} ubic. activas` },
     {
       label: 'Avance de conteo',
-      value: `${avance}%`,
-      hint: (
+      value: data.requiredCounts === 0 ? '—' : `${avance}%`,
+      hint: data.requiredCounts === 0 ? 'Aún no hay ubicaciones cargadas' : (
         <div className="space-y-0.5">
           <div className="flex justify-between gap-2"><span>Total</span><span>{nf.format(data.doneCounts)} / {nf.format(data.requiredCounts)}</span></div>
           <div className="flex justify-between gap-2"><span>C1</span><span>{nf.format(data.c1Done)} / {nf.format(data.c1Required)}</span></div>

@@ -1,3 +1,4 @@
+import { usePuntosConteo } from '@/hooks/usePuntosConteo';
 import React, { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
@@ -58,6 +59,7 @@ const AddLocationDialog: React.FC<AddLocationDialogProps> = ({
   const [bodega, setBodega] = useState<Bodega>(bodegas[0] ?? 'planta');
   const [referencia, setReferencia] = useState('');
   const [ubicacion, setUbicacion] = useState('');
+  const { bodegas: bodegasCatalogo, puntosDe } = usePuntosConteo();
   const [puntoReferencia, setPuntoReferencia] = useState('');
   const [cantidad, setCantidad] = useState('');
   const [existente, setExistente] = useState<UbicacionExistente | null>(null);
@@ -287,15 +289,21 @@ const AddLocationDialog: React.FC<AddLocationDialogProps> = ({
 
           <div className="space-y-2">
             <Label htmlFor="ubicacion">Ubicación *</Label>
-            <Input id="ubicacion" value={ubicacion} onChange={(e) => setUbicacion(e.target.value.toUpperCase())} placeholder="Ej: BODEGA1, BODEGA2..." required />
+            <Input id="ubicacion" list="add-catalogo-bodegas" value={ubicacion} onChange={(e) => setUbicacion(e.target.value)} placeholder="Ej: Bodega 1" required />
+            <datalist id="add-catalogo-bodegas">
+              {bodegasCatalogo.map(b => <option key={b} value={b} />)}
+            </datalist>
             <p className="text-xs text-muted-foreground">
-              Ingrese la bodega en mayúsculas seguida del número. Ejemplos: BODEGA1, BODEGA2, BODEGA3
+              Bodega física donde está el material. Elige una de la lista o escríbela.
             </p>
           </div>
 
           <div className="space-y-2">
             <Label htmlFor="puntoReferencia">Punto de Referencia *</Label>
-            <Input id="puntoReferencia" value={puntoReferencia} onChange={(e) => setPuntoReferencia(e.target.value.toUpperCase())} placeholder="Ej: AA, V, S..." required />
+            <Input id="puntoReferencia" value={puntoReferencia} list="add-catalogo-puntos" onChange={(e) => setPuntoReferencia(e.target.value.toUpperCase())} placeholder="Ej: AA, V, S..." required />
+            <datalist id="add-catalogo-puntos">
+              {puntosDe(ubicacion.trim() || null).map(p => <option key={p} value={p} />)}
+            </datalist>
             <p className="text-xs text-muted-foreground">
               Ubicación exacta o punto exacto donde se encuentra el material. Ejemplos: AA, V, S
             </p>

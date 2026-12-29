@@ -8,8 +8,8 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { FileEdit } from 'lucide-react';
 
 const roundLabels: Record<number, string> = {
-  1: 'PT · Conteo 1 - Primer Turno',
-  2: 'PT · Conteo 2 - Segundo Turno',
+  1: 'PT · Conteo 1',
+  2: 'PT · Conteo 2',
   3: 'PT · Conteo 3 - Desempate',
   4: 'PT · Conteo 4 - Final',
 };

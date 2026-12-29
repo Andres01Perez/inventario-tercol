@@ -429,11 +429,11 @@ const AuditoriaKpiPanel: React.FC<Props> = ({ bodega, familia }) => {
   const pctAuditadas = data.totalRefs ? Math.round((data.auditadas / data.totalRefs) * 100) : 0;
 
   const kpis: { label: string; value: string; hint: React.ReactNode; danger?: boolean; colorClass?: string }[] = [
-    { label: 'Referencias', value: nf.format(data.totalRefs), hint: `${nf.format(data.activeLocations)} ubic. abiertas` },
+    { label: 'Referencias', value: nf.format(data.totalRefs), hint: data.activeLocations === 0 ? 'Aún no hay ubicaciones cargadas' : `${nf.format(data.activeLocations)} ubic. abiertas` },
     {
       label: 'Avance de conteo',
-      value: `${avance}%`,
-      hint: (
+      value: data.requiredCounts === 0 ? '—' : `${avance}%`,
+      hint: data.requiredCounts === 0 ? 'Aún no hay ubicaciones cargadas' : (
         <div className="space-y-0.5">
           <div className="flex justify-between gap-2">
             <span>Total</span>

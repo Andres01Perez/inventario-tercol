@@ -1,3 +1,4 @@
+import ColumnPicker, { useColumnas } from '@/components/shared/ColumnPicker';
 import React, { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
@@ -130,10 +131,32 @@ const InventarioPP: React.FC = () => {
     { key: 'costo_t', label: 'Costo Total', editable: true, type: 'number' as const },
   ];
 
+  // Columnas sin ningún dato en todo el inventario (hoy Descripción) quedan ocultas por defecto.
+  const { data: conDescripcion = 1 } = useQuery({
+    queryKey: ['inventory-pp', 'con-descripcion', inventoryId],
+    enabled: !!inventoryId,
+    queryFn: async () => {
+      const { count, error } = await supabase
+        .from('inventory_master')
+        .select('referencia', { count: 'exact', head: true })
+        .eq('inventory_id', inventoryId!)
+        .eq('material_type', 'PP')
+        .not('descripcion', 'is', null);
+      if (error) throw error;
+      return count ?? 0;
+    },
+  });
+  const columnas = useColumnas(
+    'saldos-pp',
+    columns.map((c) => ({ id: c.key, label: c.label, fija: c.key === 'referencia' })),
+    conDescripcion === 0 ? ['descripcion'] : [],
+  );
+  const visibles = columns.filter((c) => columnas.ve(c.key));
+
   return (
     <AppLayout
-      title="Inventario Producto en Proceso"
-      subtitle="CRUD completo - Doble clic para editar"
+      title="Saldos PP"
+      subtitle="Doble clic en una celda para editar"
       showBackButton
       backPath="/dashboard"
       fullWidth
@@ -188,6 +211,7 @@ const InventarioPP: React.FC = () => {
           <span className="text-sm text-muted-foreground">
             {data?.total || 0} referencias
           </span>
+          <div className="ml-auto"><ColumnPicker columnas={columnas} /></div>
         </div>
       </div>
 
@@ -211,8 +235,8 @@ const InventarioPP: React.FC = () => {
               <Table>
                 <TableHeader>
                   <TableRow>
-                    {columns.map((col) => (
-                      <TableHead key={col.key} className="whitespace-nowrap">
+                    {visibles.map((col) => (
+                      <TableHead key={col.key} className={`whitespace-nowrap ${col.key === 'referencia' ? 'sticky left-0 z-10 bg-card' : ''}`}>
                         {col.label}
                       </TableHead>
                     ))}
@@ -221,8 +245,8 @@ const InventarioPP: React.FC = () => {
                 <TableBody>
                   {data?.items.map((item) => (
                     <TableRow key={item.referencia}>
-                      {columns.map((col) => (
-                        <TableCell key={col.key} className="py-1">
+                      {visibles.map((col) => (
+                        <TableCell key={col.key} className={`py-1 ${col.key === 'referencia' ? 'sticky left-0 z-10 bg-card' : ''}`}>
                           {col.editable && !isReadOnly ? (
                             <EditableCell
                               value={item[col.key as keyof typeof item] as string | number | null}

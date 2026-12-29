@@ -1,3 +1,4 @@
+import { textoMetodo } from '@/lib/metodoConteo';
 import React, { useState, useMemo } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
@@ -26,6 +27,7 @@ interface Location {
   observaciones: string | null;
   punto_referencia: string | null;
   metodo_conteo: string | null;
+  lio_conteo?: number | null;
 }
 
 interface CountHistoryEntry {
@@ -254,7 +256,7 @@ const CriticalReferenceCard: React.FC<CriticalReferenceCardProps> = ({ reference
                     <td className="p-3 font-medium">{loc.location_name || '-'}</td>
                     <td className="p-3 text-muted-foreground">{loc.location_detail || '-'}</td>
                     <td className="p-3">{loc.subcategoria || '-'}</td>
-                    <td className="p-3">{loc.metodo_conteo || '-'}</td>
+                    <td className="p-3">{textoMetodo(loc.metodo_conteo, loc.lio_conteo) || '-'}</td>
                     <td className="p-3 text-muted-foreground">{loc.punto_referencia || '-'}</td>
                     <td className="p-3">
                       <Input

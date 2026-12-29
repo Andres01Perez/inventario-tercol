@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom';
 import React, { useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -260,6 +261,15 @@ const CargaErp: React.FC = () => {
         )}
 
         {activeInventoryId && <ErpHistorial inventoryId={activeInventoryId} abierto={!!abierto} />}
+
+        <details className="rounded-lg border border-border p-3 text-sm">
+          <summary className="cursor-pointer font-medium text-foreground">Importadores anteriores</summary>
+          <p className="text-muted-foreground mt-2">Carga ERP los reemplaza. Siguen disponibles mientras se valida la carga nueva.</p>
+          <div className="flex flex-wrap gap-4 mt-2">
+            <Link to="/superadmin/importar" className="text-primary underline">Importar Maestra (MP/PP)</Link>
+            <Link to="/pt/maestra" className="text-primary underline">Maestra PT</Link>
+          </div>
+        </details>
       </div>
     </AppLayout>
   );

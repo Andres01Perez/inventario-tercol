@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useEffect } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
@@ -130,7 +130,18 @@ const UnifiedDashboard: React.FC = () => {
           .select('id', { count: 'exact', head: true })
           .eq('inventory_id', inventoryId!);
 
+        // Referencias de su bodega de auditoría con saldo ERP y sin ninguna ubicación
+        let sinQuery = supabase
+          .from('inventory_master')
+          .select('referencia, locations(id)', { count: 'exact', head: true })
+          .eq('inventory_id', inventoryId!)
+          .gt('cant_total_erp', 0)
+          .is('locations', null);
+        sinQuery = isAdminMP ? sinQuery.or('material_type.eq.MP,control.not.is.null') : sinQuery.or('material_type.eq.MP,control.is.null');
+        const { count: sinUbicacion } = await sinQuery;
+
         return {
+          sinUbicacion: sinUbicacion || 0,
           referencias: refCount || 0,
           supervisores: uniqueSupervisors.size,
           ubicaciones: locationsCount || 0,
@@ -180,7 +191,15 @@ const UnifiedDashboard: React.FC = () => {
         .eq('inventory_id', inventoryId!)
         .eq('audit_round', 5);
 
+      const { count: sinUbicacion } = await supabase
+        .from('inventory_master')
+        .select('referencia, locations(id)', { count: 'exact', head: true })
+        .eq('inventory_id', inventoryId!)
+        .gt('cant_total_erp', 0)
+        .is('locations', null);
+
       return {
+        sinUbicacion: sinUbicacion || 0,
         usuarios: usersCount || 0,
         referencias: referencesCount || 0,
         ubicaciones: locationsCount || 0,
@@ -190,6 +209,15 @@ const UnifiedDashboard: React.FC = () => {
     enabled: !!profile?.id && !!inventoryId,
   });
 
+
+  // El líder entra directo a su ronda activa con pendientes (una vez por sesión, para que pueda volver al inicio).
+  useEffect(() => {
+    if (role !== 'supervisor' || !stats || !stats.total) return;
+    if (sessionStorage.getItem('tercol.lider.entrada') === '1') return;
+    const ronda = stats.pendingC1 ? 1 : stats.pendingC2 ? 2 : null;
+    sessionStorage.setItem('tercol.lider.entrada', '1');
+    navigate(ronda ? `/gestion-operativa/conteo/${ronda}` : '/gestion-operativa');
+  }, [role, stats, navigate]);
 
   // Stats display based on role
   const statsDisplay = useMemo(() => {
@@ -278,17 +306,8 @@ const UnifiedDashboard: React.FC = () => {
       bgColor: 'bg-indigo-500/10',
       hoverBg: 'group-hover:bg-indigo-500',
     },
-    importar: { 
-      label: 'Importar Maestra', 
-      icon: Upload, 
-      description: 'Cargar inventario desde archivo',
-      onClick: () => navigate('/superadmin/importar'),
-      iconColor: 'text-purple-500',
-      bgColor: 'bg-purple-500/10',
-      hoverBg: 'group-hover:bg-purple-500',
-    },
     usuarios: { 
-      label: 'Gestionar Usuarios', 
+      label: 'Usuarios', 
       icon: Users, 
       description: 'Asignar roles y permisos',
       onClick: () => navigate('/superadmin/usuarios'),
@@ -297,43 +316,34 @@ const UnifiedDashboard: React.FC = () => {
       hoverBg: 'group-hover:bg-emerald-500',
     },
     inventarioMP: { 
-      label: 'Inventario MP', 
+      label: 'Saldos MP', 
       icon: Package, 
-      description: 'CRUD Materia Prima',
+      description: 'Saldos y costos de MP',
       onClick: () => navigate('/superadmin/inventario-mp'),
       iconColor: 'text-orange-500',
       bgColor: 'bg-orange-500/10',
       hoverBg: 'group-hover:bg-orange-500',
     },
     inventarioPP: { 
-      label: 'Inventario PP', 
+      label: 'Saldos PP', 
       icon: Boxes, 
-      description: 'CRUD Producto en Proceso',
+      description: 'Saldos y costos de PP',
       onClick: () => navigate('/superadmin/inventario-pp'),
       iconColor: 'text-teal-500',
       bgColor: 'bg-teal-500/10',
       hoverBg: 'group-hover:bg-teal-500',
     },
     ubicaciones: { 
-      label: 'Gestionar Ubicaciones', 
+      label: 'Ubicaciones y responsables', 
       icon: MapPin, 
-      description: 'Asignar ubicaciones y supervisores',
-      onClick: () => navigate('/admin/gestion-ubicacion'),
+      description: 'Ubicaciones, líderes de conteo y catálogo de bodegas',
+      onClick: () => navigate('/admin/ubicaciones'),
       iconColor: 'text-cyan-500',
       bgColor: 'bg-cyan-500/10',
       hoverBg: 'group-hover:bg-cyan-500',
     },
-    responsables: { 
-      label: 'Asignar Responsables', 
-      icon: Users, 
-      description: 'Asignación masiva de líderes de conteo',
-      onClick: () => navigate('/admin/gestion-responsables'),
-      iconColor: 'text-indigo-500',
-      bgColor: 'bg-indigo-500/10',
-      hoverBg: 'group-hover:bg-indigo-500',
-    },
     dashboardAuditoria: {
-      label: 'Dashboard Auditoría',
+      label: 'Dashboard',
       icon: LayoutDashboard,
       description: 'KPIs en vivo de conteo y descuadre (Almacén / Planta)',
       onClick: () => navigate('/superadmin/auditoria/dashboard'),
@@ -378,7 +388,7 @@ const UnifiedDashboard: React.FC = () => {
       hoverBg: 'group-hover:bg-amber-500',
     },
     exportarConteos: { 
-      label: 'Exportar Conteos', 
+      label: 'Exportar conteos por corte', 
       icon: Download, 
       description: 'Exportar ubicaciones contadas por corte horario',
       onClick: () => navigate('/superadmin/exportar-conteos'),
@@ -387,7 +397,7 @@ const UnifiedDashboard: React.FC = () => {
       hoverBg: 'group-hover:bg-sky-500',
     },
     impresionMasiva: {
-      label: 'Impresión Masiva',
+      label: 'Impresión masiva',
       icon: Printer,
       description: 'Imprimir varias planillas de conteo de una sola vez',
       onClick: () => navigate('/superadmin/impresion-masiva'),
@@ -395,38 +405,20 @@ const UnifiedDashboard: React.FC = () => {
       bgColor: 'bg-amber-500/10',
       hoverBg: 'group-hover:bg-amber-500',
     },
-    ptMaestra: {
-      label: 'Maestra PT',
+    productoTerminado: {
+      label: 'Producto Terminado',
       icon: Package,
-      description: 'Importar saldos ERP de Producto Terminado',
+      description: 'Saldos ERP de PT (se cargan en Carga ERP)',
       onClick: () => navigate('/pt/maestra'),
       iconColor: 'text-teal-500',
       bgColor: 'bg-teal-500/10',
       hoverBg: 'group-hover:bg-teal-500',
     },
-    ptUbicaciones: {
-      label: 'Ubicaciones PT',
-      icon: MapPin,
-      description: 'Importar y consultar pisos y ubicaciones de PT',
-      onClick: () => navigate('/pt/ubicaciones'),
-      iconColor: 'text-cyan-500',
-      bgColor: 'bg-cyan-500/10',
-      hoverBg: 'group-hover:bg-cyan-500',
-    },
     proveedores: {
       label: 'Proveedores',
       icon: Users,
-      description: 'Catálogo, alias y líderes TERCOL asignados',
+      description: 'Catálogo, líderes asignados e inventario en proveedores',
       onClick: () => navigate('/superadmin/proveedores'),
-      iconColor: 'text-orange-500',
-      bgColor: 'bg-orange-500/10',
-      hoverBg: 'group-hover:bg-orange-500',
-    },
-    inventarioProveedores: {
-      label: 'Inventario Proveedores',
-      icon: Package,
-      description: 'Saldos NAGO y conteos de MP y PP en proveedores',
-      onClick: () => navigate('/superadmin/inventario-proveedores'),
       iconColor: 'text-orange-500',
       bgColor: 'bg-orange-500/10',
       hoverBg: 'group-hover:bg-orange-500',
@@ -440,122 +432,60 @@ const UnifiedDashboard: React.FC = () => {
       bgColor: 'bg-orange-500/10',
       hoverBg: 'group-hover:bg-orange-500',
     },
-    ptResponsables: {
-      label: 'Responsables PT',
-      icon: Users,
-      description: 'Asignar líderes de conteo por piso',
-      onClick: () => navigate('/pt/responsables'),
-      iconColor: 'text-indigo-500',
-      bgColor: 'bg-indigo-500/10',
-      hoverBg: 'group-hover:bg-indigo-500',
-    },
   }), [navigate]);
 
-  // Action categories based on role
+  // Menú por rol, en el orden del flujo del inventario
   const actionCategories: ActionCategory[] = useMemo(() => {
-    const categories: ActionCategory[] = [];
+    const auditorias = [
+      baseActions.dashboardAuditoria,
+      baseActions.auditoriaAlmacen,
+      baseActions.auditoriaPlanta,
+      baseActions.auditoriaPT,
+      baseActions.auditoriaProveedores,
+    ];
 
-    // Visualizador: solo consulta de auditorías
+    // Visualizador: solo consulta
     if (role === 'visualizador') {
+      return [{ name: 'Auditar', icon: FileSearch, actions: auditorias }];
+    }
+
+    // Líder de conteo: solo su operación
+    if (role === 'supervisor') {
+      const pendingTotal = (stats?.pendingC1 || 0) + (stats?.pendingC2 || 0);
       return [{
-        name: 'Auditoría',
-        icon: FileSearch,
-        actions: [
-          baseActions.dashboardAuditoria,
-          baseActions.auditoriaAlmacen,
-          baseActions.auditoriaPlanta,
-          baseActions.auditoriaPT,
-          baseActions.auditoriaProveedores,
-        ],
+        name: 'Contar',
+        icon: ClipboardList,
+        actions: [{
+          ...baseActions.gestionOperativa,
+          description: 'Transcribe conteos para tus ubicaciones asignadas',
+          badge: pendingTotal,
+          badgeLabel: 'pendientes',
+        }],
       }];
     }
 
-    // 1. ADMINISTRACIÓN (solo superadmin)
-    if (role === 'superadmin') {
-      categories.push({
-        name: 'Administración',
-        icon: Shield,
-        actions: [
-          baseActions.usuarios,
-          baseActions.cargaErp,
-          baseActions.importar,
-          baseActions.proveedores,
-        ]
-      });
+    const sinUbicacion = stats?.sinUbicacion || 0;
+    const ubicaciones: ActionItem = {
+      ...baseActions.ubicaciones,
+      badge: sinUbicacion,
+      badgeLabel: sinUbicacion === 1 ? 'referencia sin ubicación' : 'referencias sin ubicación',
+    };
+
+    if (role === 'admin_mp' || role === 'admin_pp') {
+      return [
+        { name: 'Preparar', icon: MapPin, actions: [ubicaciones, baseActions.impresionMasiva] },
+        { name: 'Contar', icon: ClipboardList, actions: [baseActions.gestionOperativa] },
+      ];
     }
 
-    // 2. AUDITORÍA (solo superadmin)
-    if (role === 'superadmin') {
-      categories.push({
-        name: 'Auditoría',
-        icon: FileSearch,
-        actions: [
-          baseActions.inventarioMP,
-          baseActions.inventarioPP,
-          baseActions.inventarioProveedores,
-          baseActions.dashboardAuditoria,
-          baseActions.auditoriaAlmacen,
-          baseActions.auditoriaPlanta,
-          baseActions.auditoriaPT,
-          baseActions.auditoriaProveedores,
-          baseActions.ubicacionesDuplicadas,
-          baseActions.exportarConteos,
-        ]
-      });
-    }
-
-    // 3. GENERAL (superadmin y admins)
-    if (role === 'superadmin' || role === 'admin_mp' || role === 'admin_pp') {
-      categories.push({
-        name: 'General',
-        icon: MapPin,
-        actions: [
-          baseActions.ubicaciones,
-          baseActions.responsables,
-          baseActions.impresionMasiva,
-        ]
-      });
-    }
-
-    // 4. PRODUCTO TERMINADO (solo superadmin)
-    if (role === 'superadmin') {
-      categories.push({
-        name: 'Producto Terminado',
-        icon: Package,
-        actions: [
-          baseActions.ptMaestra,
-          baseActions.ptUbicaciones,
-          baseActions.ptResponsables,
-        ]
-      });
-    }
-
-    // 4. OPERACIÓN (todos los roles)
-    const operacionActions: ActionItem[] = [];
-    
-    if (role === 'superadmin') {
-      operacionActions.push({ ...baseActions.criticos, badge: stats?.criticos || 0 });
-    }
-    
-    if (role === 'supervisor') {
-      const pendingTotal = (stats?.pendingC1 || 0) + (stats?.pendingC2 || 0);
-      operacionActions.push({
-        ...baseActions.gestionOperativa,
-        description: 'Transcribe conteos para tus ubicaciones asignadas',
-        badge: pendingTotal,
-        badgeLabel: 'pendientes',
-      });
-    } else {
-      operacionActions.push(baseActions.gestionOperativa);
-    }
-
-    categories.push({
-      name: 'Operación',
-      icon: ClipboardList,
-      actions: operacionActions
-    });
-
-    return categories;
+    // Superadmin
+    return [
+      { name: 'Preparar', icon: MapPin, actions: [baseActions.cargaErp, ubicaciones, baseActions.impresionMasiva] },
+      { name: 'Contar', icon: ClipboardList, actions: [baseActions.gestionOperativa, { ...baseActions.criticos, badge: stats?.criticos || 0 }] },
+      { name: 'Auditar', icon: FileSearch, actions: [...auditorias, baseActions.ubicacionesDuplicadas, baseActions.exportarConteos] },
+      { name: 'Datos maestros', icon: Package, actions: [baseActions.inventarioMP, baseActions.inventarioPP, baseActions.productoTerminado, baseActions.proveedores] },
+      { name: 'Administración', icon: Shield, actions: [baseActions.usuarios] },
+    ];
   }, [role, stats, baseActions]);
 
   // Check if supervisor with only 1 action (for large card display)
@@ -607,7 +537,7 @@ const UnifiedDashboard: React.FC = () => {
               <p className="font-medium text-foreground">{action.label}</p>
               {action.badge !== undefined && action.badge > 0 && (
                 <Badge variant="secondary" className={`${action.bgColor} ${action.iconColor}`}>
-                  {action.badge}
+                  {action.badge}{action.badgeLabel ? ` ${action.badgeLabel}` : ''}
                 </Badge>
               )}
             </div>
@@ -630,7 +560,7 @@ const UnifiedDashboard: React.FC = () => {
                 <IconComponent className={`w-5 h-5 ${roleConfig.bgClass === 'gradient-bg' ? 'text-primary-foreground' : roleConfig.colorClass}`} />
               </div>
               <div>
-                <h1 className="text-lg font-bold text-foreground">AuditMaster</h1>
+                <h1 className="text-lg font-bold text-foreground">Inventario TERCOL</h1>
                 <p className="text-xs text-muted-foreground">{roleConfig.label}</p>
               </div>
             </div>

@@ -1,3 +1,4 @@
+import { textoMetodo } from '@/lib/metodoConteo';
 import React, { useState, useMemo, useCallback } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useReferenciasCreadas } from '@/hooks/useReferenciasCreadas';
@@ -82,6 +83,7 @@ interface LocRow {
   subcategoria: string | null;
   puntoReferencia: string | null;
   metodoConteo: string | null;
+  lioConteo?: number | null;
   observaciones: string | null;
   bodegaErp: number;
   bodegaStatus: string;
@@ -134,7 +136,7 @@ const LocationInfoPopover: React.FC<{ row: LocRow }> = ({ row }) => (
           <div><span className="text-muted-foreground">Detalle:</span> <span className="font-medium">{row.locationDetail || '-'}</span></div>
           <div><span className="text-muted-foreground">Subcategoría:</span> <span className="font-medium">{row.subcategoria || '-'}</span></div>
           <div><span className="text-muted-foreground">Punto de Referencia:</span> <span className="font-medium">{row.puntoReferencia || '-'}</span></div>
-          <div><span className="text-muted-foreground">Método de Conteo:</span> <span className="font-medium">{row.metodoConteo || '-'}</span></div>
+          <div><span className="text-muted-foreground">Método de Conteo:</span> <span className="font-medium">{textoMetodo(row.metodoConteo, row.lioConteo) || '-'}</span></div>
           {row.observaciones && (
             <div><span className="text-muted-foreground">Observaciones:</span> <span className="font-medium">{row.observaciones}</span></div>
           )}
@@ -305,7 +307,7 @@ const AuditoriaBodegaTable: React.FC<Props> = ({ bodega, materialType }) => {
       const offset = pageParam as number;
       let q = supabase
         .from('locations_bodega_view')
-        .select('id, master_reference, material_type, location_name, location_detail, subcategoria, punto_referencia, metodo_conteo, observaciones, discovered_at_round, bodega_erp, bodega_round, bodega_status')
+        .select('id, master_reference, material_type, location_name, location_detail, subcategoria, punto_referencia, metodo_conteo, lio_conteo, observaciones, discovered_at_round, bodega_erp, bodega_round, bodega_status')
         .eq('inventory_id', inventoryId!)
         .eq('bodega', bodega)
         .eq('material_type', materialType)
@@ -387,6 +389,7 @@ const AuditoriaBodegaTable: React.FC<Props> = ({ bodega, materialType }) => {
           subcategoria: l.subcategoria,
           puntoReferencia: l.punto_referencia,
           metodoConteo: l.metodo_conteo,
+          lioConteo: l.lio_conteo,
           observaciones: l.observaciones,
           bodegaErp: Number(l.bodega_erp ?? 0),
           bodegaStatus: l.bodega_status || 'pendiente',
@@ -781,7 +784,7 @@ const AuditoriaBodegaTable: React.FC<Props> = ({ bodega, materialType }) => {
         className={`flex items-center min-h-11 py-1 border-b border-border hover:bg-muted/30 ${hasMultipleLocations ? 'cursor-pointer' : ''}`}
         onClick={() => hasMultipleLocations && toggleExpand(group.referencia)}
       >
-        <div className="w-[240px] min-w-[240px] px-3 font-medium flex items-center gap-2">
+        <div className="w-[240px] min-w-[240px] px-3 sticky left-0 z-10 bg-card font-medium flex items-center gap-2">
           {hasMultipleLocations && (isExpanded ? <ChevronDown className="w-4 h-4 text-muted-foreground flex-shrink-0" /> : <ChevronRight className="w-4 h-4 text-muted-foreground flex-shrink-0" />)}
           <span className="min-w-0 break-words whitespace-normal leading-tight">{group.referencia}
             {ajustes.some(a => a.referencia === group.referencia && a.bodega === bodega) && <Badge variant="outline" className="block w-fit mt-1 text-xs">Ajuste de cierre</Badge>}
@@ -879,7 +882,7 @@ const AuditoriaBodegaTable: React.FC<Props> = ({ bodega, materialType }) => {
         key={row.locationId}
         className={`flex items-center min-h-11 py-1 border-b border-border ${isValidated ? 'bg-green-500/10' : isDiscovered ? 'bg-amber-500/10' : 'bg-muted/20'} hover:bg-muted/40`}
       >
-        <div className="w-[240px] min-w-[240px] px-3 pl-10">
+        <div className="w-[240px] min-w-[240px] px-3 sticky left-0 z-10 bg-card pl-10">
           <div className="flex items-center gap-2 flex-wrap">
             <span className="text-muted-foreground text-sm">{subIndex === group.displayRows.length - 1 ? '└' : '├'} {row.locationName || `Ubic ${subIndex + 1}`}</span>
             {isDiscovered && <Badge className="bg-amber-500/20 text-amber-600 border-amber-500/30 text-[10px]">C{row.discoveredAtRound}</Badge>}
@@ -987,7 +990,7 @@ const AuditoriaBodegaTable: React.FC<Props> = ({ bodega, materialType }) => {
         <ScrollArea className="w-full">
           <div className="min-w-fit">
             <div className="flex items-center bg-muted/50 border-b border-border font-semibold text-sm">
-              <div className="w-[240px] min-w-[240px] px-3 py-3">Referencia</div>
+              <div className="w-[240px] min-w-[240px] px-3 sticky left-0 z-10 bg-card py-3">Referencia</div>
               <div className="w-[50px] min-w-[50px] px-2 py-3">Info</div>
               <div className="w-[90px] min-w-[90px] px-2 py-3 text-right">ERP {bodega === 'almacen' ? 'Alm' : 'Planta'}</div>
               <div className="w-[60px] min-w-[60px] px-2 py-3 text-right">C1</div>

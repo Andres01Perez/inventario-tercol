@@ -1,6 +1,7 @@
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
+import { useInventory } from '@/contexts/InventoryContext';
 import { cn } from '@/lib/utils';
 import { 
   ArrowLeft, 
@@ -30,6 +31,13 @@ interface AppLayoutProps {
   roleConfig?: RoleConfig;
   fullWidth?: boolean;
 }
+
+const EmbeddedContext = React.createContext(false);
+
+/** Dentro de una pantalla con pestañas, las páginas se muestran sin su propio encabezado. */
+export const EmbeddedLayout: React.FC<{ children: React.ReactNode }> = ({ children }) => (
+  <EmbeddedContext.Provider value>{children}</EmbeddedContext.Provider>
+);
 
 const getRoleConfig = (role: string | null): RoleConfig => {
   switch (role) {
@@ -89,6 +97,13 @@ const AppLayout: React.FC<AppLayoutProps> = ({
 }) => {
   const { profile, role, signOut } = useAuth();
   const navigate = useNavigate();
+  const embedded = React.useContext(EmbeddedContext);
+  const { inventory } = useInventory();
+  // Siempre se muestra sobre qué inventario se trabaja.
+  const inventarioLabel = inventory ? `${inventory.nombre} · ${inventory.status === 'abierto' ? 'Abierto' : 'Cerrado'}` : null;
+  const subtitulo = [inventarioLabel, subtitle].filter(Boolean).join(' · ');
+
+  if (embedded) return <>{children}</>;
   
   const config = customRoleConfig || getRoleConfig(role);
   const IconComponent = config.icon;
@@ -114,7 +129,7 @@ const AppLayout: React.FC<AppLayoutProps> = ({
               </div>
               <div>
                 <h1 className="text-lg font-bold text-foreground">{title}</h1>
-                {subtitle && <p className="text-xs text-muted-foreground">{subtitle}</p>}
+                {subtitulo && <p className="text-xs text-muted-foreground">{subtitulo}</p>}
               </div>
             </div>
 

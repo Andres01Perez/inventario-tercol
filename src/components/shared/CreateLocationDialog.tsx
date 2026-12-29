@@ -1,3 +1,5 @@
+import { METODOS_CONTEO, parseLio } from '@/lib/metodoConteo';
+import { usePuntosConteo } from '@/hooks/usePuntosConteo';
 import React, { useState, useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
@@ -32,6 +34,7 @@ export interface NewLocationPayload {
   location_detail: string | null;
   punto_referencia: string | null;
   metodo_conteo: string | null;
+  lio_conteo?: number | null;
   subcategoria: string | null;
   observaciones: string | null;
   assigned_supervisor_id: string | null;
@@ -79,6 +82,8 @@ const CreateLocationDialog: React.FC<CreateLocationDialogProps> = ({
   const [locationDetail, setLocationDetail] = useState('');
   const [puntoReferencia, setPuntoReferencia] = useState('');
   const [metodoConteo, setMetodoConteo] = useState('');
+  const [lioConteo, setLioConteo] = useState('');
+  const { bodegas: bodegasCatalogo, puntosDe } = usePuntosConteo();
   const [subcategoria, setSubcategoria] = useState('');
   const [observaciones, setObservaciones] = useState('');
   const [supervisorId, setSupervisorId] = useState<string | null>(null);
@@ -197,6 +202,7 @@ const CreateLocationDialog: React.FC<CreateLocationDialogProps> = ({
       location_detail: locationDetail.trim() || null,
       punto_referencia: puntoReferencia.trim() || null,
       metodo_conteo: metodoConteo.trim() || null,
+      lio_conteo: metodoConteo === 'POR LIOS' ? parseLio(lioConteo) : null,
       subcategoria: subcategoria.trim() || null,
       observaciones: observaciones.trim() || null,
       assigned_supervisor_id: supervisorId,
@@ -253,13 +259,17 @@ const CreateLocationDialog: React.FC<CreateLocationDialogProps> = ({
 
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-2">
-              <Label htmlFor="location_name">Ubicación</Label>
+              <Label htmlFor="location_name">Bodega física</Label>
               <Input
                 id="location_name"
+                list="catalogo-bodegas"
                 value={locationName}
                 onChange={(e) => setLocationName(e.target.value)}
                 placeholder="Ej. Bodega 1"
               />
+              <datalist id="catalogo-bodegas">
+                {bodegasCatalogo.map(b => <option key={b} value={b} />)}
+              </datalist>
             </div>
             <div className="space-y-2">
               <Label htmlFor="location_detail">Detalle</Label>
@@ -274,22 +284,40 @@ const CreateLocationDialog: React.FC<CreateLocationDialogProps> = ({
 
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-2">
-              <Label htmlFor="punto_referencia">Punto de referencia</Label>
+              <Label htmlFor="punto_referencia">Punto</Label>
               <Input
                 id="punto_referencia"
+                list="catalogo-puntos"
                 value={puntoReferencia}
-                onChange={(e) => setPuntoReferencia(e.target.value)}
-                placeholder="Ej. Cerca de la puerta"
+                onChange={(e) => setPuntoReferencia(e.target.value.toUpperCase())}
+                placeholder="Ej. S, T, AB"
               />
+              <datalist id="catalogo-puntos">
+                {puntosDe(locationName.trim() || null).map(p => <option key={p} value={p} />)}
+              </datalist>
             </div>
             <div className="space-y-2">
               <Label htmlFor="metodo_conteo">Método de conteo</Label>
-              <Input
-                id="metodo_conteo"
-                value={metodoConteo}
-                onChange={(e) => setMetodoConteo(e.target.value)}
-                placeholder="Ej. Manual"
-              />
+              <div className="flex gap-2">
+                <Select value={metodoConteo || 'sin'} onValueChange={(v) => setMetodoConteo(v === 'sin' ? '' : v)}>
+                  <SelectTrigger id="metodo_conteo"><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="sin">Sin método</SelectItem>
+                    {METODOS_CONTEO.map(m => <SelectItem key={m} value={m}>{m}</SelectItem>)}
+                  </SelectContent>
+                </Select>
+                {metodoConteo === 'POR LIOS' && (
+                  <Input
+                    aria-label="Lío de conteo"
+                    type="number"
+                    min="1"
+                    className="w-24"
+                    value={lioConteo}
+                    onChange={(e) => setLioConteo(e.target.value)}
+                    placeholder="×lío"
+                  />
+                )}
+              </div>
             </div>
           </div>
 

@@ -15,6 +15,7 @@ interface Location {
   observaciones: string | null;
   punto_referencia: string | null;
   metodo_conteo: string | null;
+  lio_conteo?: number | null;
 }
 
 interface CountHistoryEntry {
@@ -65,7 +66,7 @@ const Criticos: React.FC = () => {
         .from('locations')
         .select(`
           id, master_reference, location_name, location_detail,
-          subcategoria, observaciones, punto_referencia, metodo_conteo
+          subcategoria, observaciones, punto_referencia, metodo_conteo, lio_conteo
         `)
         .eq('inventory_id', inventoryId!)
         .in('master_reference', references);

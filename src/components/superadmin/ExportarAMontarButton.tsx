@@ -45,7 +45,8 @@ const ExportarAMontarButton: React.FC<Props> = ({ ambito }) => {
   const [descuadre, setDescuadre] = useState<string[] | null>(null);
   const [importOpen, setImportOpen] = useState(false);
 
-  if (role !== 'superadmin' && role !== 'visualizador') return null;
+  // El visualizador no ve acciones que dejan registro: solo el superadmin exporta.
+  if (role !== 'superadmin') return null;
 
   const exportar = async () => {
     if (!inventoryId) return;
@@ -87,7 +88,7 @@ const ExportarAMontarButton: React.FC<Props> = ({ ambito }) => {
     <>
       {ambito === 'mp_pp' && role === 'superadmin' && !isReadOnly && (
         <Button variant="outline" size="sm" onClick={() => setImportOpen(true)} disabled={!inventoryId}>
-          <Upload className="w-4 h-4 mr-2" />Importar proveedores
+          <Upload className="w-4 h-4 mr-2" />Proveedores para A Montar
         </Button>
       )}
       <Button size="sm" onClick={exportar} disabled={busy || !inventoryId}>

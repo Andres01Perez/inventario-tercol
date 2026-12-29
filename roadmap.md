@@ -8,3 +8,5 @@
 - [ ] Zona Proveedores: revisar con sesión de superadmin las ventanas nuevas (aviso "cambia conteo", avisos de saldos y de fechas, "Vaciar zona de proveedores"); el servidor ya se probó
 - [ ] Carga ERP: abrir la pantalla con sesión de superadmin y hacer la carga real del archivo en "Prueba" (el servidor y la lectura del archivo ya se probaron; no hay sesión desde aquí)
 - [ ] Carga ERP: conectar las equivalencias de referencia a los importadores de ubicaciones y de costos (si el usuario lo pide)
+- [ ] Ubicaciones y pantallas por rol: revisar con sesión de cada rol (superadmin, admin MP, admin PP, líder, visualizador) el menú nuevo, la pestaña Ubicaciones, la vista previa de Importar con la plantilla, Gestión Operativa y la ayuda de líos; tomar las capturas antes/después (no hay sesión desde aquí)
+- [ ] Tablas anchas: falta el selector "Columnas" en Auditoría Almacén/Planta/PT (ya tienen la referencia fija en Almacén/Planta; Ubicaciones y Saldos MP/PP ya tienen ambos)

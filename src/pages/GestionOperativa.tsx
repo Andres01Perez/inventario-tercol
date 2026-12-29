@@ -22,7 +22,7 @@ const GestionOperativa: React.FC = () => {
       case 'admin_pp':
         return 'Producto en Proceso';
       case 'superadmin':
-        return 'Todas las referencias';
+        return undefined;
       default:
         return 'Tus ubicaciones asignadas';
     }

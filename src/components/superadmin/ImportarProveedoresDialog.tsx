@@ -106,7 +106,7 @@ const ImportarProveedoresDialog: React.FC<Props> = ({ open, onOpenChange, invent
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-3xl">
         <DialogHeader>
-          <DialogTitle>Importar proveedores</DialogTitle>
+          <DialogTitle>Proveedores para A Montar</DialogTitle>
           <DialogDescription>
             Excel con las columnas REFERENCIA, CANTIDAD y PROVEEDOR (SOPORTE es opcional). Sale tal cual en la hoja
             PROVEEDORES de A Montar y no se suma a Almacén ni a Planta.

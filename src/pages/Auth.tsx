@@ -217,8 +217,8 @@ const Auth: React.FC = () => {
                 <Package className="w-6 h-6 text-primary-foreground" />
               </div>
               <div>
-                <h2 className="text-xl font-bold text-foreground">Tercol SAS</h2>
-                <p className="text-xs text-muted-foreground">Inventario 2026</p>
+                <h2 className="text-xl font-bold text-foreground">Inventario TERCOL</h2>
+                <p className="text-xs text-muted-foreground">Tercol SAS</p>
               </div>
             </div>
 

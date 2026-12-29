@@ -1,3 +1,4 @@
+import { textoMetodo } from '@/lib/metodoConteo';
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
@@ -61,6 +62,7 @@ interface LocationWithReference {
   location_detail: string | null;
   punto_referencia: string | null;
   metodo_conteo: string | null;
+  lio_conteo?: number | null;
   assigned_supervisor_id: string | null;
   assigned_admin_id: string | null;
   bodega: Bodega | null;
@@ -105,7 +107,7 @@ const GestionResponsables: React.FC = () => {
   const isAdminPP = role === 'admin_pp';
   
   const adminTypeLabel = isSuperadmin 
-    ? 'Todas las referencias' 
+    ? 'MP y PP' 
     : isAdminMP ? 'Materia Prima' : 'Producto en Proceso';
   const AdminIcon = isSuperadmin ? Package : isAdminMP ? Package : Boxes;
   const adminColorClass = isSuperadmin ? 'text-primary' : isAdminMP ? 'text-orange-500' : 'text-emerald-500';
@@ -243,6 +245,7 @@ const GestionResponsables: React.FC = () => {
             location_detail,
             punto_referencia,
             metodo_conteo,
+            lio_conteo,
             assigned_supervisor_id,
             assigned_admin_id
           )
@@ -353,6 +356,7 @@ const GestionResponsables: React.FC = () => {
             location_detail: loc.location_detail,
             punto_referencia: loc.punto_referencia,
             metodo_conteo: loc.metodo_conteo,
+            lio_conteo: loc.lio_conteo,
             assigned_supervisor_id: loc.assigned_supervisor_id,
             assigned_admin_id: adminId,
             bodega: adminId ? adminBodega?.byUser.get(adminId) ?? null : null,
@@ -737,13 +741,13 @@ const GestionResponsables: React.FC = () => {
             <div className="flex flex-col items-center justify-center py-12">
               <CheckCircle className="w-12 h-12 text-green-500 mb-4" />
               <p className="text-foreground font-medium">No hay referencias que coincidan con los filtros</p>
-              <p className="text-sm text-muted-foreground">Ajusta los filtros o importa ubicaciones desde Gestión de Ubicaciones</p>
+              <p className="text-sm text-muted-foreground">Ajusta los filtros o importa ubicaciones desde la pestaña Ubicaciones</p>
               <Button 
                 variant="outline" 
                 className="mt-4"
-                onClick={() => navigate('/admin/gestion-ubicacion')}
+                onClick={() => navigate('/admin/ubicaciones?tab=ubicaciones')}
               >
-                Ir a Gestión de Ubicaciones
+                Ir a Ubicaciones
               </Button>
             </div>
           ) : (
@@ -856,7 +860,7 @@ const GestionResponsables: React.FC = () => {
                         <TableCell className="text-sm">{row.location_name || '-'}</TableCell>
                         <TableCell className="text-sm">{row.location_detail || '-'}</TableCell>
                         <TableCell className="text-sm">{row.punto_referencia || '-'}</TableCell>
-                        <TableCell className="text-sm">{row.metodo_conteo || '-'}</TableCell>
+                        <TableCell className="text-sm">{textoMetodo(row.metodo_conteo, row.lio_conteo) || '-'}</TableCell>
                         <TableCell>
                           <SupervisorSelect
                             value={row.assigned_supervisor_id}

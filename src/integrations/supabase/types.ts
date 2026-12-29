@@ -1784,6 +1784,7 @@ export type Database = {
           discovered_at_round: number | null
           id: string | null
           inventory_id: string | null
+          lio_conteo: number | null
           location_detail: string | null
           location_name: string | null
           master_reference: string | null

@@ -1,3 +1,5 @@
+import UbicacionesResponsables from './pages/admin/UbicacionesResponsables';
+import ProveedoresZona from './pages/superadmin/ProveedoresZona';
 import React from "react";
 import { Toaster } from "@/components/ui/toaster";
 import { Toaster as Sonner } from "@/components/ui/sonner";
@@ -25,14 +27,8 @@ import AuditoriaPT from "./pages/superadmin/AuditoriaPT";
 import UbicacionesDuplicadas from "./pages/superadmin/UbicacionesDuplicadas";
 import ExportarConteos from "./pages/superadmin/ExportarConteos";
 import ImpresionMasiva from "./pages/superadmin/ImpresionMasiva";
-import GestionUbicacion from "./pages/admin/GestionUbicacion";
-import GestionResponsables from "./pages/admin/GestionResponsables";
 import MaestraPT from "./pages/pt/MaestraPT";
-import UbicacionesPT from "./pages/pt/UbicacionesPT";
-import ResponsablesPT from "./pages/pt/ResponsablesPT";
 import ConteoRoundPT from "./pages/pt/ConteoRoundPT";
-import Proveedores from "./pages/superadmin/Proveedores";
-import InventarioProveedores from "./pages/superadmin/InventarioProveedores";
 import AuditoriaProveedores from "./pages/superadmin/AuditoriaProveedores";
 import ConteoProveedores from "./pages/proveedores/ConteoProveedores";
 
@@ -202,10 +198,18 @@ const App: React.FC = () => (
             />
             {/* Admin Routes */}
             <Route
+              path="/admin/ubicaciones"
+              element={
+                <ProtectedRoute allowedRoles={['superadmin', 'admin_mp', 'admin_pp']}>
+                  <UbicacionesResponsables />
+                </ProtectedRoute>
+              }
+            />
+            <Route
               path="/admin/gestion-ubicacion"
               element={
                 <ProtectedRoute allowedRoles={['superadmin', 'admin_mp', 'admin_pp']}>
-                  <GestionUbicacion />
+                  <Navigate to="/admin/ubicaciones?tab=ubicaciones" replace />
                 </ProtectedRoute>
               }
             />
@@ -213,7 +217,7 @@ const App: React.FC = () => (
               path="/admin/gestion-responsables"
               element={
                 <ProtectedRoute allowedRoles={['superadmin', 'admin_mp', 'admin_pp']}>
-                  <GestionResponsables />
+                  <Navigate to="/admin/ubicaciones?tab=responsables" replace />
                 </ProtectedRoute>
               }
             />
@@ -230,7 +234,7 @@ const App: React.FC = () => (
               path="/pt/ubicaciones"
               element={
                 <ProtectedRoute allowedRoles={['superadmin']}>
-                  <UbicacionesPT />
+                  <Navigate to="/admin/ubicaciones?tab=pt" replace />
                 </ProtectedRoute>
               }
             />
@@ -238,7 +242,7 @@ const App: React.FC = () => (
               path="/pt/responsables"
               element={
                 <ProtectedRoute allowedRoles={['superadmin']}>
-                  <ResponsablesPT />
+                  <Navigate to="/admin/ubicaciones?tab=pt" replace />
                 </ProtectedRoute>
               }
             />
@@ -247,7 +251,7 @@ const App: React.FC = () => (
               path="/superadmin/proveedores"
               element={
                 <ProtectedRoute allowedRoles={['superadmin']}>
-                  <Proveedores />
+                  <ProveedoresZona />
                 </ProtectedRoute>
               }
             />
@@ -255,7 +259,7 @@ const App: React.FC = () => (
               path="/superadmin/inventario-proveedores"
               element={
                 <ProtectedRoute allowedRoles={['superadmin']}>
-                  <InventarioProveedores />
+                  <Navigate to="/superadmin/proveedores?tab=inventario" replace />
                 </ProtectedRoute>
               }
             />

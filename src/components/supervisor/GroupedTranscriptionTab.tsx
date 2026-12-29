@@ -1,3 +1,5 @@
+import { normalizarMetodo, textoMetodo } from '@/lib/metodoConteo';
+import LiosHelper from '@/components/supervisor/LiosHelper';
 import React, { useState, useMemo, useEffect } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
@@ -26,7 +28,8 @@ import MoverPuntoDialog from '@/components/supervisor/MoverPuntoDialog';
 import { puedeMoverPunto } from '@/lib/moverPunto';
 import { toast } from 'sonner';
 import { friendlyCountError } from '@/lib/countErrorMessage';
-import { Loader2, CheckCircle2, RefreshCw, MapPin, Save, ArrowLeftRight, Printer, Plus, Info, Search, Bug, AlertTriangle } from 'lucide-react';
+import { Loader2, CheckCircle2, RefreshCw, MapPin, Save, ArrowLeftRight, Printer, Plus, Info, Search, Bug, AlertTriangle, MoreHorizontal } from 'lucide-react';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 
 // Popover component for location info on mobile
 const LocationInfoPopover: React.FC<{ location: Location }> = ({ location }) => (
@@ -62,7 +65,7 @@ const LocationInfoPopover: React.FC<{ location: Location }> = ({ location }) => 
           </div>
           <div>
             <span className="text-muted-foreground">Método de Conteo:</span>{' '}
-            <span className="font-medium">{location.metodo_conteo || '-'}</span>
+            <span className="font-medium">{textoMetodo(location.metodo_conteo, location.lio_conteo) || '-'}</span>
           </div>
           {location.observaciones && (
             <div>
@@ -85,10 +88,13 @@ interface Location {
   observaciones: string | null;
   punto_referencia: string | null;
   metodo_conteo: string | null;
+  lio_conteo?: number | null;
   activo?: boolean | null;
   terminado?: boolean | null;
   inventory_master: { referencia: string; material_type: string; control: string | null; audit_round: number | null } | null;
 }
+
+const esPorLios = (loc: Location) => normalizarMetodo(loc.metodo_conteo) === 'POR LIOS' && Number(loc.lio_conteo) > 0;
 
 interface GroupedTranscriptionTabProps {
   roundNumber: 1 | 2 | 3 | 4 | 5;
@@ -150,7 +156,7 @@ const GroupedTranscriptionTab: React.FC<GroupedTranscriptionTabProps> = ({
         .from('locations_bodega_view')
         .select(`
           id, master_reference, location_name, location_detail,
-          subcategoria, observaciones, punto_referencia, metodo_conteo,
+          subcategoria, observaciones, punto_referencia, metodo_conteo, lio_conteo,
           activo, terminado,
           assigned_supervisor_id, material_type, control, bodega, bodega_round, bodega_status
         `)
@@ -645,7 +651,7 @@ const GroupedTranscriptionTab: React.FC<GroupedTranscriptionTabProps> = ({
   }
 
   // Show diagnostic panel even when no locations (for debugging)
-  const canShowDiagnostic = role === 'superadmin' || role === 'admin_mp' || role === 'admin_pp';
+  const canShowDiagnostic = role === 'superadmin';
 
   if (groupedByZone.length === 0 && !canShowDiagnostic && !debouncedSearchTerm.trim()) {
     return (
@@ -660,17 +666,18 @@ const GroupedTranscriptionTab: React.FC<GroupedTranscriptionTabProps> = ({
       {/* Diagnostic Panel - Only for admins */}
       {canShowDiagnostic && (
         <Collapsible open={showDiagnostic} onOpenChange={setShowDiagnostic}>
-          <CollapsibleTrigger asChild>
-            <Button variant="outline" size="sm" className="w-full justify-between">
-              <span className="flex items-center gap-2">
-                <Bug className="w-4 h-4" />
-                Panel de Diagnóstico
-              </span>
-              <Badge variant="secondary" className="ml-2">
-                {debugInfo.rawCount} raw → {locations.length} visible
-              </Badge>
-            </Button>
-          </CollapsibleTrigger>
+          <div className="flex justify-end">
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="ghost" size="icon" aria-label="Más opciones"><MoreHorizontal className="w-4 h-4" /></Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem onSelect={() => setShowDiagnostic(v => !v)}>
+                  <Bug className="w-4 h-4 mr-2" />{showDiagnostic ? 'Ocultar diagnóstico' : 'Diagnóstico'}
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
           <CollapsibleContent className="mt-3 p-4 border rounded-lg bg-muted/30 space-y-4">
             {/* Debug Info */}
             <div className="grid grid-cols-2 md:grid-cols-4 gap-2 text-sm">
@@ -894,13 +901,17 @@ const GroupedTranscriptionTab: React.FC<GroupedTranscriptionTabProps> = ({
                           <div className="flex items-center gap-2">
                             <p className="flex-1 text-xs text-muted-foreground truncate">
                               {loc.location_name || loc.punto_referencia || '-'}
+                              {loc.metodo_conteo ? ` · ${textoMetodo(loc.metodo_conteo, loc.lio_conteo)}` : ''}
                             </p>
+                            {esPorLios(loc) && (
+                              <LiosHelper lio={Number(loc.lio_conteo)} disabled={isSaving} onUnidades={(u) => setQuantities(prev => ({ ...prev, [loc.id]: String(u) }))} />
+                            )}
                             <Input
                               type="number"
                               min="0"
                               step="0.01"
                               placeholder="0"
-                              className="w-24 text-center font-bold h-9"
+                              className="w-28 text-center font-bold h-11 text-base"
                               value={quantities[loc.id] || ''}
                               onChange={(e) => setQuantities(prev => ({
                                 ...prev,
@@ -959,14 +970,18 @@ const GroupedTranscriptionTab: React.FC<GroupedTranscriptionTabProps> = ({
                                 {loc.observaciones || '-'}
                               </td>
                               <td className="p-2">{loc.location_name || '-'}</td>
-                              <td className="p-2">{loc.metodo_conteo || '-'}</td>
+                              <td className="p-2 whitespace-nowrap">{textoMetodo(loc.metodo_conteo, loc.lio_conteo) || '-'}</td>
                               <td className="p-2">
+                                <div className="flex items-center gap-1">
+                                {esPorLios(loc) && (
+                                  <LiosHelper lio={Number(loc.lio_conteo)} disabled={isSaving} onUnidades={(u) => setQuantities(prev => ({ ...prev, [loc.id]: String(u) }))} />
+                                )}
                                 <Input
                                   type="number"
                                   min="0"
                                   step="0.01"
                                   placeholder="0"
-                                  className="w-24 text-center font-bold h-8"
+                                  className="w-28 text-center font-bold h-10 text-base"
                                   value={quantities[loc.id] || ''}
                                   onChange={(e) => setQuantities(prev => ({
                                     ...prev,
@@ -975,6 +990,7 @@ const GroupedTranscriptionTab: React.FC<GroupedTranscriptionTabProps> = ({
                                   onKeyDown={(e) => handleKeyDown(e, loc.id)}
                                   disabled={isSaving}
                                 />
+                                </div>
                               </td>
                               <td className="p-2">
                                 <Button
