@@ -7,7 +7,6 @@
 - El importador actual lee solo la primera hoja y toma "Bodega" como Almacén/Planta.
 - La actualización que existe para ubicaciones importadas rechaza todo cambio si hay conteos y borra detalle y observaciones si el archivo no los trae. No sirve tal cual para A3: hace falta una nueva.
 - El botón "Importar proveedores" de Auditoría Almacén sí tiene otro uso: alimenta la hoja PROVEEDORES de "Exportar A Montar". No lo cubren la Zona Proveedores ni Carga ERP.
-- El inventario cerrado tiene métodos en texto libre ("MANUAL x 1", "UNIDAD DE EMPAQUE x 50"). No se tocan; se muestran como están.
 
 ## Decisiones que tomé (dime si cambio alguna)
 
@@ -85,13 +84,11 @@ Administración  Usuarios
 - "Importar Maestra" y "Maestra PT" salen del menú; quedan en Carga ERP como "Importadores anteriores" (colapsado).
 - "Ubicaciones y responsables": pestañas Ubicaciones · Responsables · Bodegas y puntos · PT (PT solo superadmin, con ubicaciones y responsables por piso).
 - "Proveedores": pestañas Catálogo · Inventario.
-- Las direcciones anteriores redirigen a su pestaña.
 
 ### B3. Gestión de Ubicaciones
 - Por defecto solo ubicaciones cargadas; indicador "N referencias con saldo ERP sin ubicación" que filtra y permite descargarlas.
 - Filtros de bodega física y punto con listas del catálogo.
 - Columnas por defecto: Tipo, Referencia, Bodega física, Punto, Método (con lío), Líder, Acciones. El resto en el selector.
-- Botones: Importar · Crear ubicación · Descargar plantilla.
 
 ### B4. Gestión Operativa
 - Cada tarjeta de conteo muestra pendientes / transcritas y si la ronda está activa; en gris con motivo las que aún no aplican.
@@ -110,7 +107,6 @@ Administración  Usuarios
 
 - Migración: `locations.lio_conteo numeric NULL` (trigger de validación > 0); tabla global `puntos_conteo` (bodega_fisica, punto, activo; única por `lower(normalize_location_name(bodega_fisica))` + punto) con GRANT, RLS (lectura: usuarios con rol; escritura: superadmin) y datos iniciales.
 - RPCs nuevas SECURITY DEFINER: `ubicaciones_importar_previsualizar(_inventory_id, _filas)` (estado por fila con `buscar_ubicacion_existente`, catálogo, Control de PP, líder heredable) y `ubicaciones_importar_aplicar` (transaccional, rol por hoja, inventario abierto, fija `app.mover_punto` solo cuando cambia el punto sin conteos, registra en `audit_logs`). No se modifican `validate_bucket`, `erp_bodega_ctl`, `locations_unicidad` ni `locations_pp_bodega`. `actualizar_ubicacion_desde_importacion` queda para el formato antiguo.
-- PT: se reutiliza el flujo de `PtLocationsImport` / `ptLocationsParser` sin borrado.
 - Cliente: `src/lib/ubicacionesTercol.ts` (lector puro de varias hojas, método, lío, estados) + pruebas; plantilla con `exceljs` (validaciones de lista) cargado bajo demanda; `src/lib/metodoConteo.ts` para el texto "POR LIOS ×50".
 - Parte B: `UnifiedDashboard.tsx` (grupos), pantalla con pestañas que envuelve `GestionUbicacion`, `GestionResponsables`, `UbicacionesPT`, `ResponsablesPT`; `Navigate` en las rutas viejas; componente común de selector de columnas y columna fija; `RoundSelectorCards` con conteos por ronda; redirección inicial del supervisor.
 - `AGENTS.md`: regla del importador de ubicaciones por RPC y del catálogo `puntos_conteo`.
