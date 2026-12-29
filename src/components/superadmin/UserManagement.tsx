@@ -10,7 +10,8 @@ import {
   X,
   Package,
   Boxes,
-  Eye
+  Eye,
+  Truck,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -39,13 +40,14 @@ interface UserWithRole {
   role: string | null;
 }
 
-type AppRoleOption = 'superadmin' | 'admin_mp' | 'admin_pp' | 'supervisor' | 'visualizador' | 'none';
+type AppRoleOption = 'superadmin' | 'admin_mp' | 'admin_pp' | 'supervisor' | 'lider_proveedores' | 'visualizador' | 'none';
 
 const roleLabels: Record<string, { label: string; color: string; icon: React.ElementType }> = {
   superadmin: { label: 'Superadmin', color: 'bg-purple-500/10 text-purple-500 border-purple-500/30', icon: Shield },
   admin_mp: { label: 'Admin MP', color: 'bg-orange-500/10 text-orange-500 border-orange-500/30', icon: Package },
   admin_pp: { label: 'Admin PP', color: 'bg-emerald-500/10 text-emerald-500 border-emerald-500/30', icon: Boxes },
   supervisor: { label: 'Supervisor', color: 'bg-blue-500/10 text-blue-500 border-blue-500/30', icon: User },
+  lider_proveedores: { label: 'Líder Proveedores', color: 'bg-orange-500/10 text-orange-500 border-orange-500/30', icon: Truck },
   visualizador: { label: 'Visualizador', color: 'bg-sky-500/10 text-sky-500 border-sky-500/30', icon: Eye },
   none: { label: 'Sin Rol', color: 'bg-muted text-muted-foreground border-muted', icon: X },
 };
@@ -251,7 +253,7 @@ const UserManagement: React.FC = () => {
                         onValueChange={(value) => handleRoleChange(user.id, value as AppRoleOption)}
                         disabled={updatingUserId === user.id}
                       >
-                        <SelectTrigger className="w-36">
+                        <SelectTrigger className="w-44">
                           {updatingUserId === user.id ? (
                             <Loader2 className="w-4 h-4 animate-spin" />
                           ) : (
@@ -261,6 +263,7 @@ const UserManagement: React.FC = () => {
                         <SelectContent>
                           <SelectItem value="none">Sin Rol</SelectItem>
                           <SelectItem value="supervisor">Supervisor</SelectItem>
+                          <SelectItem value="lider_proveedores">Líder Proveedores (cuenta los inventarios en proveedores)</SelectItem>
                           <SelectItem value="visualizador">Visualizador (solo lectura)</SelectItem>
                           <SelectItem value="admin_mp">Admin MP (Materia Prima)</SelectItem>
                           <SelectItem value="admin_pp">Admin PP (Producto en Proceso)</SelectItem>

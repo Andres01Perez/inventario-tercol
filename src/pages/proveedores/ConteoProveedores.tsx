@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { rolVeErpProveedores, verComoExigeUsuario } from '@/lib/accesoRol';
 import { useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
@@ -76,7 +77,8 @@ const ConteoProveedores: React.FC = () => {
 
   const { data: proveedores = [], isLoading: cargandoProv } = useQuery({ queryKey: ['prov', 'catalogo'], queryFn: fetchProveedores });
   // En modo "Ver como" los datos se leen con permisos de superadmin: aquí se filtran como los vería ese líder.
-  const comoLider = soloLectura && role === 'supervisor';
+  const comoLider = soloLectura && verComoExigeUsuario(role);
+  const esLiderProv = role === 'lider_proveedores';
   const { data: asignaciones = [] } = useQuery({ queryKey: ['prov', 'asignaciones'], queryFn: fetchAsignaciones, enabled: comoLider });
   const activos = proveedores.filter((p) => p.activo && (!comoLider || asignaciones.some((a) => a.proveedor_id === p.id && a.supervisor_id === user?.id)));
   const proveedor = activos.find((p) => p.id === proveedorId) ?? null;
@@ -99,7 +101,7 @@ const ConteoProveedores: React.FC = () => {
     const q = texto.trim().toUpperCase();
     return filas.filter((f) => !q || f.referencia.toUpperCase().includes(q) || (f.descripcion ?? '').toUpperCase().includes(q));
   }, [filas, texto]);
-  const verErp = !comoLider && filas.some((f) => f.erp_total !== null);
+  const verErp = rolVeErpProveedores(role) && filas.some((f) => f.erp_total !== null);
   const refrescar = () => queryClient.invalidateQueries({ queryKey: ['prov'] });
 
   const guardarConteo = (fila: ProvCapturaRow) => async (ronda: number, valor: number) => {
@@ -120,7 +122,7 @@ const ConteoProveedores: React.FC = () => {
   const habilitada = (f: ProvCapturaRow, ronda: number) => !isReadOnly && (esSuper || (!cerrada(f) && (ronda < 3 || f.status === 'conflicto')));
 
   return (
-    <AppLayout title="Conteo de Proveedores" subtitle="MP y PP en poder de proveedores" showBackButton backPath="/gestion-operativa" fullWidth>
+    <AppLayout title="Conteo de Proveedores" subtitle="MP y PP en poder de proveedores" showBackButton={!esLiderProv} backPath="/gestion-operativa" fullWidth>
       <div className="space-y-4">
         <ReadOnlyBanner />
 
@@ -150,7 +152,9 @@ const ConteoProveedores: React.FC = () => {
         </div>
 
         {!cargandoProv && activos.length === 0 && (
-          <p className="text-sm text-muted-foreground">No tienes proveedores asignados.</p>
+          <p className="rounded-xl border border-dashed border-border bg-muted/30 p-6 text-sm text-muted-foreground">
+            {esSuper ? 'No hay proveedores activos.' : 'Aún no tienes proveedores asignados. Pídeselo al superadmin.'}
+          </p>
         )}
 
         {sesion && (

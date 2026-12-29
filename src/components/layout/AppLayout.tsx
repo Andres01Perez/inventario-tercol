@@ -11,6 +11,7 @@ import {
   Shield, 
   Settings,
   Eye,
+  Truck,
   LucideIcon 
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -70,6 +71,13 @@ const getRoleConfig = (role: string | null): RoleConfig => {
         icon: Shield,
         colorClass: 'text-primary',
         bgClass: 'gradient-bg',
+      };
+    case 'lider_proveedores':
+      return {
+        label: etiquetaRol('lider_proveedores'),
+        icon: Truck,
+        colorClass: 'text-orange-500',
+        bgClass: 'bg-orange-500/10',
       };
     case 'supervisor':
       return {

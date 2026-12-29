@@ -1,4 +1,5 @@
 import UbicacionesResponsables from './pages/admin/UbicacionesResponsables';
+import { rolesDeRuta } from "@/lib/accesoRol";
 import ProveedoresZona from './pages/superadmin/ProveedoresZona';
 import React from "react";
 import { Toaster } from "@/components/ui/toaster";
@@ -68,7 +69,7 @@ const App: React.FC = () => (
             <Route
               path="/gestion-operativa"
               element={
-                <ProtectedRoute allowedRoles={['superadmin', 'admin_mp', 'admin_pp', 'supervisor']}>
+                <ProtectedRoute allowedRoles={rolesDeRuta("/gestion-operativa")}>
                   <GestionOperativa />
                 </ProtectedRoute>
               }
@@ -76,7 +77,7 @@ const App: React.FC = () => (
             <Route
               path="/gestion-operativa/conteo/:round"
               element={
-                <ProtectedRoute allowedRoles={['superadmin', 'admin_mp', 'admin_pp', 'supervisor']}>
+                <ProtectedRoute allowedRoles={rolesDeRuta("/gestion-operativa/conteo/:round")}>
                   <ConteoRound />
                 </ProtectedRoute>
               }
@@ -84,7 +85,7 @@ const App: React.FC = () => (
             <Route
               path="/gestion-operativa/pt/conteo/:round"
               element={
-                <ProtectedRoute allowedRoles={['superadmin', 'admin_mp', 'admin_pp', 'supervisor']}>
+                <ProtectedRoute allowedRoles={rolesDeRuta("/gestion-operativa/pt/conteo/:round")}>
                   <ConteoRoundPT />
                 </ProtectedRoute>
               }
@@ -94,7 +95,7 @@ const App: React.FC = () => (
             <Route
               path="/superadmin/inventario-mp"
               element={
-                <ProtectedRoute allowedRoles={['superadmin']}>
+                <ProtectedRoute allowedRoles={rolesDeRuta("/superadmin/inventario-mp")}>
                   <InventarioMP />
                 </ProtectedRoute>
               }
@@ -102,7 +103,7 @@ const App: React.FC = () => (
             <Route
               path="/superadmin/inventario-pp"
               element={
-                <ProtectedRoute allowedRoles={['superadmin']}>
+                <ProtectedRoute allowedRoles={rolesDeRuta("/superadmin/inventario-pp")}>
                   <InventarioPP />
                 </ProtectedRoute>
               }
@@ -110,7 +111,7 @@ const App: React.FC = () => (
             <Route
               path="/superadmin/usuarios"
               element={
-                <ProtectedRoute allowedRoles={['superadmin']}>
+                <ProtectedRoute allowedRoles={rolesDeRuta("/superadmin/usuarios")}>
                   <Usuarios />
                 </ProtectedRoute>
               }
@@ -118,7 +119,7 @@ const App: React.FC = () => (
             <Route
               path="/superadmin/importar"
               element={
-                <ProtectedRoute allowedRoles={['superadmin']}>
+                <ProtectedRoute allowedRoles={rolesDeRuta("/superadmin/importar")}>
                   <ImportarMaestra />
                 </ProtectedRoute>
               }
@@ -126,7 +127,7 @@ const App: React.FC = () => (
             <Route
               path="/superadmin/carga-erp"
               element={
-                <ProtectedRoute allowedRoles={['superadmin']}>
+                <ProtectedRoute allowedRoles={rolesDeRuta("/superadmin/carga-erp")}>
                   <CargaErp />
                 </ProtectedRoute>
               }
@@ -134,7 +135,7 @@ const App: React.FC = () => (
             <Route
               path="/superadmin/criticos"
               element={
-                <ProtectedRoute allowedRoles={['superadmin']}>
+                <ProtectedRoute allowedRoles={rolesDeRuta("/superadmin/criticos")}>
                   <Criticos />
                 </ProtectedRoute>
               }
@@ -142,7 +143,7 @@ const App: React.FC = () => (
             <Route
               path="/superadmin/auditoria/dashboard"
               element={
-                <ProtectedRoute allowedRoles={['superadmin', 'visualizador']}>
+                <ProtectedRoute allowedRoles={rolesDeRuta("/superadmin/auditoria/dashboard")}>
                   <DashboardAuditoria />
                 </ProtectedRoute>
               }
@@ -150,7 +151,7 @@ const App: React.FC = () => (
             <Route
               path="/superadmin/auditoria/almacen"
               element={
-                <ProtectedRoute allowedRoles={['superadmin', 'visualizador']}>
+                <ProtectedRoute allowedRoles={rolesDeRuta("/superadmin/auditoria/almacen")}>
                   <AuditoriaAlmacen />
                 </ProtectedRoute>
               }
@@ -158,7 +159,7 @@ const App: React.FC = () => (
             <Route
               path="/superadmin/auditoria/planta"
               element={
-                <ProtectedRoute allowedRoles={['superadmin', 'visualizador']}>
+                <ProtectedRoute allowedRoles={rolesDeRuta("/superadmin/auditoria/planta")}>
                   <AuditoriaPlanta />
                 </ProtectedRoute>
               }
@@ -166,7 +167,7 @@ const App: React.FC = () => (
             <Route
               path="/superadmin/auditoria/pt"
               element={
-                <ProtectedRoute allowedRoles={['superadmin', 'visualizador']}>
+                <ProtectedRoute allowedRoles={rolesDeRuta("/superadmin/auditoria/pt")}>
                   <AuditoriaPT />
                 </ProtectedRoute>
               }
@@ -174,7 +175,7 @@ const App: React.FC = () => (
             <Route
               path="/superadmin/auditoria/duplicadas"
               element={
-                <ProtectedRoute allowedRoles={['superadmin']}>
+                <ProtectedRoute allowedRoles={rolesDeRuta("/superadmin/auditoria/duplicadas")}>
                   <UbicacionesDuplicadas />
                 </ProtectedRoute>
               }
@@ -183,7 +184,7 @@ const App: React.FC = () => (
             <Route
               path="/superadmin/exportar-conteos"
               element={
-                <ProtectedRoute allowedRoles={['superadmin']}>
+                <ProtectedRoute allowedRoles={rolesDeRuta("/superadmin/exportar-conteos")}>
                   <ExportarConteos />
                 </ProtectedRoute>
               }
@@ -191,7 +192,7 @@ const App: React.FC = () => (
             <Route
               path="/superadmin/impresion-masiva"
               element={
-                <ProtectedRoute allowedRoles={['superadmin', 'admin_mp', 'admin_pp']}>
+                <ProtectedRoute allowedRoles={rolesDeRuta("/superadmin/impresion-masiva")}>
                   <ImpresionMasiva />
                 </ProtectedRoute>
               }
@@ -200,7 +201,7 @@ const App: React.FC = () => (
             <Route
               path="/admin/ubicaciones"
               element={
-                <ProtectedRoute allowedRoles={['superadmin', 'admin_mp', 'admin_pp']}>
+                <ProtectedRoute allowedRoles={rolesDeRuta("/admin/ubicaciones")}>
                   <UbicacionesResponsables />
                 </ProtectedRoute>
               }
@@ -208,7 +209,7 @@ const App: React.FC = () => (
             <Route
               path="/admin/gestion-ubicacion"
               element={
-                <ProtectedRoute allowedRoles={['superadmin', 'admin_mp', 'admin_pp']}>
+                <ProtectedRoute allowedRoles={rolesDeRuta("/admin/gestion-ubicacion")}>
                   <Navigate to="/admin/ubicaciones?tab=ubicaciones" replace />
                 </ProtectedRoute>
               }
@@ -216,7 +217,7 @@ const App: React.FC = () => (
             <Route
               path="/admin/gestion-responsables"
               element={
-                <ProtectedRoute allowedRoles={['superadmin', 'admin_mp', 'admin_pp']}>
+                <ProtectedRoute allowedRoles={rolesDeRuta("/admin/gestion-responsables")}>
                   <Navigate to="/admin/ubicaciones?tab=responsables" replace />
                 </ProtectedRoute>
               }
@@ -225,7 +226,7 @@ const App: React.FC = () => (
             <Route
               path="/pt/maestra"
               element={
-                <ProtectedRoute allowedRoles={['superadmin']}>
+                <ProtectedRoute allowedRoles={rolesDeRuta("/pt/maestra")}>
                   <MaestraPT />
                 </ProtectedRoute>
               }
@@ -233,7 +234,7 @@ const App: React.FC = () => (
             <Route
               path="/pt/ubicaciones"
               element={
-                <ProtectedRoute allowedRoles={['superadmin']}>
+                <ProtectedRoute allowedRoles={rolesDeRuta("/pt/ubicaciones")}>
                   <Navigate to="/admin/ubicaciones?tab=pt" replace />
                 </ProtectedRoute>
               }
@@ -241,7 +242,7 @@ const App: React.FC = () => (
             <Route
               path="/pt/responsables"
               element={
-                <ProtectedRoute allowedRoles={['superadmin']}>
+                <ProtectedRoute allowedRoles={rolesDeRuta("/pt/responsables")}>
                   <Navigate to="/admin/ubicaciones?tab=pt" replace />
                 </ProtectedRoute>
               }
@@ -250,7 +251,7 @@ const App: React.FC = () => (
             <Route
               path="/superadmin/proveedores"
               element={
-                <ProtectedRoute allowedRoles={['superadmin']}>
+                <ProtectedRoute allowedRoles={rolesDeRuta("/superadmin/proveedores")}>
                   <ProveedoresZona />
                 </ProtectedRoute>
               }
@@ -258,7 +259,7 @@ const App: React.FC = () => (
             <Route
               path="/superadmin/inventario-proveedores"
               element={
-                <ProtectedRoute allowedRoles={['superadmin']}>
+                <ProtectedRoute allowedRoles={rolesDeRuta("/superadmin/inventario-proveedores")}>
                   <Navigate to="/superadmin/proveedores?tab=inventario" replace />
                 </ProtectedRoute>
               }
@@ -266,7 +267,7 @@ const App: React.FC = () => (
             <Route
               path="/superadmin/auditoria/proveedores"
               element={
-                <ProtectedRoute allowedRoles={['superadmin', 'visualizador']}>
+                <ProtectedRoute allowedRoles={rolesDeRuta("/superadmin/auditoria/proveedores")}>
                   <AuditoriaProveedores />
                 </ProtectedRoute>
               }
@@ -274,7 +275,7 @@ const App: React.FC = () => (
             <Route
               path="/gestion-operativa/proveedores"
               element={
-                <ProtectedRoute allowedRoles={['superadmin', 'admin_mp', 'admin_pp', 'supervisor']}>
+                <ProtectedRoute allowedRoles={rolesDeRuta("/gestion-operativa/proveedores")}>
                   <ConteoProveedores />
                 </ProtectedRoute>
               }

@@ -17,7 +17,7 @@ import { fetchAsignaciones, fetchExcluidos, fetchLideres, fetchProveedores, mens
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const db = supabase as any;
-const ROL_LABEL: Record<string, string> = { supervisor: 'Líder', admin_mp: 'Admin MP', admin_pp: 'Admin PP' };
+const ROL_LABEL: Record<string, string> = { supervisor: 'Supervisor', lider_proveedores: 'Líder Proveedores', admin_mp: 'Admin Almacén', admin_pp: 'Admin Planta' };
 
 interface Form { id: string | null; codigo_erp: string; nombre: string; tipo: 'externo' | 'interno'; activo: boolean; alias: string; lideres: string[] }
 const VACIO: Form = { id: null, codigo_erp: '', nombre: '', tipo: 'externo', activo: true, alias: '', lideres: [] };

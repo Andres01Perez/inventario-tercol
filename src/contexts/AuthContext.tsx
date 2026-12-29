@@ -4,8 +4,9 @@ import { supabase } from '@/integrations/supabase/client';
 import { useQueryClient } from '@tanstack/react-query';
 import { setVerComoActivo } from '@/lib/verComoFetch';
 import type { RolVerComo } from '@/lib/verComo';
+import { verComoExigeUsuario } from '@/lib/accesoRol';
 
-export type AppRole = 'superadmin' | 'admin_mp' | 'admin_pp' | 'supervisor' | 'visualizador' | null;
+export type AppRole = 'superadmin' | 'admin_mp' | 'admin_pp' | 'supervisor' | 'visualizador' | 'lider_proveedores' | null;
 
 interface Profile {
   id: string;
@@ -317,7 +318,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const iniciarVerComo = useCallback<AuthContextType['iniciarVerComo']>(async (rol, usuario) => {
     if (role !== 'superadmin') throw new Error('Solo el superadmin puede usar Ver como');
-    if (rol === 'supervisor' && !usuario) throw new Error('Elige el líder que quieres ver');
+    if (verComoExigeUsuario(rol) && !usuario) throw new Error('Elige el líder que quieres ver');
     const v: VerComo = { rol, userId: usuario?.id ?? null, nombre: usuario?.full_name ?? null, email: usuario?.email ?? null };
     await registrarVerComo('inicio', v); // antes de activar el candado
     try { sessionStorage.setItem(VER_COMO_PENDIENTE, JSON.stringify(v)); } catch { /* sin almacenamiento */ }

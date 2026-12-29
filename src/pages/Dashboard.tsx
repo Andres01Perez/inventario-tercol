@@ -4,6 +4,7 @@ import { Navigate } from 'react-router-dom';
 import { Loader2 } from 'lucide-react';
 import UnifiedDashboard from './UnifiedDashboard';
 import PendingApproval from './PendingApproval';
+import { entradaDeRol } from '@/lib/accesoRol';
 
 const Dashboard: React.FC = () => {
   const { role, loading, roleLoading, user } = useAuth();
@@ -24,6 +25,10 @@ const Dashboard: React.FC = () => {
   if (!user) {
     return <Navigate to="/auth" replace />;
   }
+
+  // Roles que no usan el menú (Líder Proveedores) van directo a su pantalla
+  const entrada = entradaDeRol(role);
+  if (entrada) return <Navigate to={entrada} replace />;
 
   // If user has a valid role, show unified dashboard
   if (role === 'superadmin' || role === 'admin_mp' || role === 'admin_pp' || role === 'supervisor' || role === 'visualizador') {

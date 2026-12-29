@@ -1,4 +1,5 @@
 import { supabase } from '@/integrations/supabase/client';
+import { ROLES_LIDER_PROVEEDOR } from '@/lib/accesoRol';
 
 // Las tablas y funciones de la Zona Proveedores se consultan sin tipos generados para no depender del orden de regeneración.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -127,9 +128,9 @@ export async function fetchAsignaciones(): Promise<{ proveedor_id: string; super
 
 export interface Lider { id: string; nombre: string; rol: string }
 
-/** Líderes que pueden capturar en proveedores: supervisores y administradores de bodega. */
+/** Líderes que pueden capturar en proveedores: líderes de conteo, líderes de proveedores y administradores de bodega. */
 export async function fetchLideres(): Promise<Lider[]> {
-  const { data: roles, error } = await supabase.from('user_roles').select('user_id, role').in('role', ['supervisor', 'admin_mp', 'admin_pp']);
+  const { data: roles, error } = await supabase.from('user_roles').select('user_id, role').in('role', ROLES_LIDER_PROVEEDOR);
   fallar(error);
   const ids = (roles ?? []).map((r) => r.user_id);
   if (ids.length === 0) return [];

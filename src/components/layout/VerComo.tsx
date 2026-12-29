@@ -10,6 +10,7 @@ import { Label } from '@/components/ui/label';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { etiquetaRol, ROLES_VER_COMO, type RolVerComo } from '@/lib/verComo';
+import { verComoExigeUsuario } from '@/lib/accesoRol';
 
 const NINGUNO = '__ninguno__';
 
@@ -42,7 +43,7 @@ export const VerComoButton: React.FC = () => {
   if (realRole !== 'superadmin' || verComo) return null;
 
   const delRol = usuarios.filter((u) => u.role === rol);
-  const obligatorio = rol === 'supervisor';
+  const obligatorio = verComoExigeUsuario(rol);
   const elegido = delRol.find((u) => u.id === usuarioId) ?? null;
 
   const activar = async () => {
@@ -94,7 +95,7 @@ export const VerComoButton: React.FC = () => {
                 ))}
               </SelectContent>
             </Select>
-            {obligatorio && <p className="text-xs text-muted-foreground">Para un líder hay que elegir a quién ver: así salen sus ubicaciones, su bodega y sus pendientes.</p>}
+            {obligatorio && <p className="text-xs text-muted-foreground">{rol === 'lider_proveedores' ? 'Hay que elegir a quién ver: así salen solo sus proveedores asignados.' : 'Para un líder hay que elegir a quién ver: así salen sus ubicaciones, su bodega y sus pendientes.'}</p>}
             {!isLoading && delRol.length === 0 && <p className="text-xs text-muted-foreground">No hay usuarios con este rol.</p>}
           </div>
         </div>

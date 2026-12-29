@@ -1,8 +1,8 @@
 /** Reglas puras del modo "Ver como" (solo lectura) y de los nombres visibles de rol. */
 
-export type RolVerComo = 'admin_mp' | 'admin_pp' | 'supervisor' | 'visualizador';
+export type RolVerComo = 'admin_mp' | 'admin_pp' | 'supervisor' | 'lider_proveedores' | 'visualizador';
 
-export const ROLES_VER_COMO: RolVerComo[] = ['admin_mp', 'admin_pp', 'supervisor', 'visualizador'];
+export const ROLES_VER_COMO: RolVerComo[] = ['admin_mp', 'admin_pp', 'supervisor', 'lider_proveedores', 'visualizador'];
 
 export const MOTIVO_VER_COMO = 'Modo Ver como';
 export const MENSAJE_VER_COMO = 'Modo Ver como: solo lectura';
@@ -14,6 +14,7 @@ export const etiquetaRol = (role: string | null | undefined): string => {
     case 'admin_mp': return 'Admin Almacén';
     case 'admin_pp': return 'Admin Planta';
     case 'supervisor': return 'Líder de conteo';
+    case 'lider_proveedores': return 'Líder Proveedores';
     case 'visualizador': return 'Visualizador';
     default: return 'Usuario';
   }

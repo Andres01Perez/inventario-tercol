@@ -15,6 +15,7 @@ const GestionOperativa: React.FC = () => {
   const { inventoryId } = useInventory();
 
   const isSupervisor = role === 'supervisor';
+  const esLiderProv = role === 'lider_proveedores';
 
   const subtitle = React.useMemo(() => {
     switch (role) {
@@ -23,6 +24,8 @@ const GestionOperativa: React.FC = () => {
         return nombreBodega(bodegaDeRol(role));
       case 'superadmin':
         return undefined;
+      case 'lider_proveedores':
+        return 'Tus proveedores asignados';
       default:
         return 'Tus ubicaciones asignadas';
     }
@@ -32,7 +35,7 @@ const GestionOperativa: React.FC = () => {
   // aunque en este inventario todavía no le hayan asignado piso).
   const { data: ptFloors = 0 } = useQuery({
     queryKey: ['pt-floors-count', user?.id, inventoryId, isSupervisor],
-    enabled: !!user?.id && !!inventoryId,
+    enabled: !!user?.id && !!inventoryId && !esLiderProv,
     queryFn: async () => {
       let query = supabase
         .from('pt_floor_assignments')
@@ -47,7 +50,7 @@ const GestionOperativa: React.FC = () => {
   // Ubicaciones PT del inventario que ve este usuario (el líder, solo las suyas).
   const { data: ptLocations = 0 } = useQuery({
     queryKey: ['pt-locations-count', user?.id, inventoryId, isSupervisor],
-    enabled: !!user?.id && !!inventoryId,
+    enabled: !!user?.id && !!inventoryId && !esLiderProv,
     queryFn: async () => {
       let query = supabase
         .from('pt_locations')
@@ -91,18 +94,18 @@ const GestionOperativa: React.FC = () => {
       return count ?? 0;
     },
   });
-  const showProv = role === 'superadmin' || provCount > 0;
+  const showProv = role === 'superadmin' || esLiderProv || provCount > 0;
 
   // PT: siempre para el superadmin; para los demás, si tienen pisos o ubicaciones PT.
-  const showPt = role === 'superadmin' || ptFloors > 0 || ptLocations > 0;
-  const showMpPp = !isSupervisor || mpppLocations > 0 || (!showPt && !showProv);
+  const showPt = !esLiderProv && (role === 'superadmin' || ptFloors > 0 || ptLocations > 0);
+  const showMpPp = !esLiderProv && (!isSupervisor || mpppLocations > 0 || (!showPt && !showProv));
   const tituloMpPp = bodegaDeRol(role) ? nombreBodega(bodegaDeRol(role)) : 'Almacén / Planta (MP y PP)';
 
   return (
     <AppLayout
       title="Gestión Operativa"
       subtitle={subtitle}
-      showBackButton={!isSupervisor}
+      showBackButton={!isSupervisor && !esLiderProv}
       backPath="/dashboard"
     >
       <div className="space-y-8">
@@ -146,6 +149,11 @@ const GestionOperativa: React.FC = () => {
               <h2 className="text-xl font-semibold text-foreground">Proveedores</h2>
               <p className="text-muted-foreground">MP y PP en poder de proveedores: conteo del proveedor y conteos TERCOL</p>
             </div>
+            {esLiderProv && provCount === 0 ? (
+              <p className="rounded-xl border border-dashed border-border bg-muted/30 p-6 text-sm text-muted-foreground">
+                Aún no tienes proveedores asignados. Pídeselo al superadmin.
+              </p>
+            ) : (
             <Link to="/gestion-operativa/proveedores" className="block max-w-md">
               <Card className="glass-card-interactive cursor-pointer">
                 <CardContent className="p-6 flex items-center gap-4">
@@ -161,6 +169,7 @@ const GestionOperativa: React.FC = () => {
                 </CardContent>
               </Card>
             </Link>
+            )}
           </section>
         )}
       </div>

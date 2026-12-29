@@ -54,6 +54,13 @@ const roles: RoleInfo[] = [
       "Encargado de transcribir cantidades contadas físicas",
       "Puede exportar o imprimir listado de responsables"
     ]
+  },
+  {
+    role: "Líder Proveedores",
+    features: [
+      "Cuenta los inventarios en proveedores",
+      "Registra los conteos y sube los soportes de sus proveedores asignados"
+    ]
   }
 ];
 
