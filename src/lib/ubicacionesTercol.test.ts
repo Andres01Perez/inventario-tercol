@@ -1,4 +1,5 @@
-import { describe, it, expect } from 'vitest';
+// @ts-ignore bun:test is provided by the Bun test runner
+import { describe, expect, it } from 'bun:test';
 import * as XLSX from 'xlsx';
 import { leerLibroTercol, reconocerHoja, resumirPorHoja, ResultadoFila } from './ubicacionesTercol';
 import { normalizarMetodo, parseLio, textoMetodo, unidadesDesdeLios } from './metodoConteo';

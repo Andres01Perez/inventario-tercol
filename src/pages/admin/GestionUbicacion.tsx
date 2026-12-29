@@ -704,7 +704,7 @@ const GestionUbicacion: React.FC = () => {
 
       {/* Dialog de importación */}
       <Dialog open={showImportDialog} onOpenChange={setShowImportDialog}>
-        <DialogContent className="max-w-2xl max-h-[80vh] overflow-y-auto">
+        <DialogContent className="max-w-5xl max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>Importar Ubicaciones</DialogTitle>
           </DialogHeader>

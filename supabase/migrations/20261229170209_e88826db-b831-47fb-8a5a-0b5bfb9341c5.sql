@@ -1,0 +1,1 @@
+DROP FUNCTION IF EXISTS public.tmp_prueba_ubicaciones(text, jsonb, jsonb);

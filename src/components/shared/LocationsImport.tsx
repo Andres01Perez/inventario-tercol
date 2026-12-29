@@ -3,11 +3,11 @@ import { supabase } from '@/integrations/supabase/client';
 import { useInventory } from '@/contexts/InventoryContext';
 
 import { useToast } from '@/hooks/use-toast';
-import { 
-  parseLocationsExcel, 
-  generateLocationsTemplate,
-  ParsedLocation 
-} from '@/lib/locationsParser';
+import { parseLocationsExcel, ParsedLocation } from '@/lib/locationsParser';
+import { leerLibroTercol, LecturaTercol } from '@/lib/ubicacionesTercol';
+import { descargarPlantillaTercol } from '@/lib/ubicacionesPlantilla';
+import { usePuntosConteo } from '@/hooks/usePuntosConteo';
+import UbicacionesTercolImport from '@/components/shared/UbicacionesTercolImport';
 import * as XLSX from 'xlsx';
 import {
   agruparRepetidas, bodegaEfectiva, claveUbicacion, eleccionEfectiva, Eleccion, ELEGIDA_POR_LABEL,
@@ -63,7 +63,7 @@ interface LocationsImportProps {
   onClose: () => void;
 }
 
-type ImportState = 'idle' | 'parsing' | 'validating' | 'resolving' | 'preview' | 'importing' | 'success' | 'error';
+type ImportState = 'tercol' | 'idle' | 'parsing' | 'validating' | 'resolving' | 'preview' | 'importing' | 'success' | 'error';
 
 const LocationsImport: React.FC<LocationsImportProps> = ({ onSuccess, onClose }) => {
   const [state, setState] = useState<ImportState>('idle');
@@ -80,6 +80,9 @@ const LocationsImport: React.FC<LocationsImportProps> = ({ onSuccess, onClose })
   const [progress, setProgress] = useState(0);
   const [importStats, setImportStats] = useState({ created: 0, updated: 0, skipped: 0 });
   const { toast } = useToast();
+  const [lectura, setLectura] = useState<LecturaTercol | null>(null);
+  const [formatoAntiguo, setFormatoAntiguo] = useState(false);
+  const { data: catalogo = [] } = usePuntosConteo();
   
   const { inventoryId } = useInventory();
 
@@ -281,6 +284,8 @@ const LocationsImport: React.FC<LocationsImportProps> = ({ onSuccess, onClose })
 
     setState('parsing');
     setFileName(file.name);
+    setLectura(null);
+    setFormatoAntiguo(false);
     setErrorReport(null);
     setWarnings([]);
     setLibres([]);
@@ -291,6 +296,14 @@ const LocationsImport: React.FC<LocationsImportProps> = ({ onSuccess, onClose })
     setVisibles(GRUPOS_POR_PAGINA);
 
     try {
+      // Formato de TERCOL (hojas Almacen / Produccion / Producto terminado): la revisión la hace el servidor.
+      const leido = leerLibroTercol(XLSX.read(await file.arrayBuffer(), { type: 'array' }));
+      if (leido.formato === 'tercol') {
+        setLectura(leido);
+        setState('tercol');
+        return;
+      }
+      setFormatoAntiguo(true);
       const result = await parseLocationsExcel(file);
       
       if (result.errors.length > 0) {
@@ -535,6 +548,8 @@ const LocationsImport: React.FC<LocationsImportProps> = ({ onSuccess, onClose })
     setBusqueda('');
     setVisibles(GRUPOS_POR_PAGINA);
     setErrorReport(null);
+    setLectura(null);
+    setFormatoAntiguo(false);
     setFileName('');
     setWarnings([]);
     setProgress(0);
@@ -580,31 +595,32 @@ const LocationsImport: React.FC<LocationsImportProps> = ({ onSuccess, onClose })
           </div>
 
           <div className="flex justify-center">
-            <Button variant="outline" onClick={generateLocationsTemplate}>
+            <Button variant="outline" onClick={() => descargarPlantillaTercol(catalogo.filter(c => c.activo))}>
               <Download className="w-4 h-4 mr-2" />
               Descargar Plantilla
             </Button>
           </div>
 
-          <div className="bg-muted/50 rounded-lg p-4 text-sm">
-            <p className="font-medium text-foreground mb-2">Columnas esperadas:</p>
-            <div className="flex gap-2 flex-wrap text-muted-foreground">
-              <code className="bg-background px-2 py-1 rounded text-xs">Referencia*</code>
-              <code className="bg-background px-2 py-1 rounded text-xs">Bodega*</code>
-              <code className="bg-background px-2 py-1 rounded text-xs">Subcategoría</code>
-              <code className="bg-background px-2 py-1 rounded text-xs">Observaciones</code>
-              <code className="bg-background px-2 py-1 rounded text-xs">Ubicación</code>
-              <code className="bg-background px-2 py-1 rounded text-xs">Ubicación Detallada</code>
-              <code className="bg-background px-2 py-1 rounded text-xs">Punto Referencia</code>
-              <code className="bg-background px-2 py-1 rounded text-xs">Método Conteo</code>
-              <code className="bg-background px-2 py-1 rounded text-xs">Activo</code>
-              <code className="bg-background px-2 py-1 rounded text-xs">Terminado</code>
-            </div>
-            <p className="text-xs text-muted-foreground mt-2">* Campo obligatorio. Una referencia puede tener múltiples ubicaciones.</p>
-            <p className="text-xs text-muted-foreground mt-1">Bodega acepta solo <strong>Almacén</strong> o <strong>Planta</strong>. Almacén se asigna al Admin MP y Planta al Admin PP configurados en Gestión de Usuarios.</p>
-            <p className="text-xs text-muted-foreground mt-1"><strong>Activo</strong> y <strong>Terminado</strong> son opcionales (SI / NO). Si faltan, se asume Activo = SI y Terminado = NO.</p>
+          <div className="bg-muted/50 rounded-lg p-4 text-sm space-y-1 text-muted-foreground">
+            <p className="font-medium text-foreground">Cómo llenar la plantilla</p>
+            <p>La hoja define dónde se audita: <strong>Almacen</strong>, <strong>Produccion</strong> (Planta) o <strong>Producto terminado</strong>.</p>
+            <p><strong>Bodega</strong> es la bodega física (Bodega 1, Bodega 3…) y <strong>Ubicación</strong> el punto dentro de ella (S, T, AB…).</p>
+            <p><strong>Metodo de conteo</strong>: UNA A UNA, POR LIOS, TARADO o MEDIDO. <strong>Lio de conteo</strong>: unidades por lío.</p>
+            <p>Las filas sin Bodega o sin Ubicación no se cargan y quedan como pendientes de ubicar. Puedes subir el archivo por partes, varias veces.</p>
+            <p>Los costos y la Nota se ignoran. Nunca se eliminan ubicaciones ni conteos.</p>
           </div>
         </>
+      )}
+
+      {state === 'tercol' && lectura && (
+        <UbicacionesTercolImport lectura={lectura} fileName={fileName} onSuccess={onSuccess} onClose={onClose} onReset={resetState} />
+      )}
+
+      {formatoAntiguo && state !== 'idle' && state !== 'tercol' && (
+        <div className="bg-amber-500/10 border border-amber-500/30 rounded-lg p-3 text-sm flex gap-2">
+          <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+          <p>Este archivo usa el <strong>formato antiguo</strong> (una hoja con Bodega = Almacén o Planta). Se procesa como antes; para método y lío de conteo usa la plantilla nueva.</p>
+        </div>
       )}
 
       {/* Estado: Parsing / Validating */}
