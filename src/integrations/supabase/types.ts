@@ -2043,6 +2043,7 @@ export type Database = {
         Args: { _carga_id: string; _motivo: string }
         Returns: Json
       }
+      es_lider_proveedores: { Args: { _user_id: string }; Returns: boolean }
       fusionar_referencia_creada: {
         Args: {
           _inventory_id: string
@@ -2321,6 +2322,10 @@ export type Database = {
         Returns: boolean
       }
       puntos_de_bodega: { Args: { _location_id: string }; Returns: string[] }
+      rechazar_lider_proveedores: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
+      }
       referencias_parecidas: {
         Args: { _inventory_id: string; _texto: string; _tipo: string }
         Returns: Json
