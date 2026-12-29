@@ -5,6 +5,9 @@ import { useInventory } from '@/contexts/InventoryContext';
 import { supabase } from '@/integrations/supabase/client';
 import AppLayout from '@/components/layout/AppLayout';
 import RoundSelectorCards from '@/components/shared/RoundSelectorCards';
+import { Link } from 'react-router-dom';
+import { Truck } from 'lucide-react';
+import { Card, CardContent } from '@/components/ui/card';
 
 const GestionOperativa: React.FC = () => {
   const { role, user } = useAuth();
@@ -56,8 +59,25 @@ const GestionOperativa: React.FC = () => {
     },
   });
 
+  // ¿Tiene proveedores a cargo? (el superadmin ve todos)
+  const { data: provCount = 0 } = useQuery({
+    queryKey: ['prov', 'asignados-count', user?.id, role],
+    enabled: !!user?.id,
+    queryFn: async () => {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const db = supabase as any;
+      const query = role === 'superadmin'
+        ? db.from('proveedores').select('id', { count: 'exact', head: true }).eq('activo', true)
+        : db.from('prov_asignaciones').select('id', { count: 'exact', head: true }).eq('supervisor_id', user!.id);
+      const { count, error } = await query;
+      if (error) throw error;
+      return count ?? 0;
+    },
+  });
+  const showProv = role === 'superadmin' || provCount > 0;
+
   const showPt = ptFloors > 0;
-  const showMpPp = !isSupervisor || mpppLocations > 0 || !showPt;
+  const showMpPp = !isSupervisor || mpppLocations > 0 || (!showPt && !showProv);
 
   return (
     <AppLayout
@@ -92,6 +112,30 @@ const GestionOperativa: React.FC = () => {
               </p>
             </div>
             <RoundSelectorCards basePath="/gestion-operativa/pt/conteo" />
+          </section>
+        )}
+
+        {showProv && (
+          <section className="space-y-4">
+            <div>
+              <h2 className="text-xl font-semibold text-foreground">Proveedores</h2>
+              <p className="text-muted-foreground">MP y PP en poder de proveedores: conteo del proveedor y conteos TERCOL</p>
+            </div>
+            <Link to="/gestion-operativa/proveedores" className="block max-w-md">
+              <Card className="glass-card-interactive cursor-pointer">
+                <CardContent className="p-6 flex items-center gap-4">
+                  <div className="w-12 h-12 rounded-xl bg-orange-500/10 flex items-center justify-center">
+                    <Truck className="w-6 h-6 text-orange-500" />
+                  </div>
+                  <div>
+                    <p className="font-semibold text-foreground">Conteo de Proveedores</p>
+                    <p className="text-sm text-muted-foreground">
+                      {role === 'superadmin' ? `${provCount} proveedores activos` : `${provCount} ${provCount === 1 ? 'proveedor asignado' : 'proveedores asignados'}`}
+                    </p>
+                  </div>
+                </CardContent>
+              </Card>
+            </Link>
           </section>
         )}
       </div>

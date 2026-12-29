@@ -404,6 +404,33 @@ const UnifiedDashboard: React.FC = () => {
       bgColor: 'bg-cyan-500/10',
       hoverBg: 'group-hover:bg-cyan-500',
     },
+    proveedores: {
+      label: 'Proveedores',
+      icon: Users,
+      description: 'Catálogo, alias y líderes TERCOL asignados',
+      onClick: () => navigate('/superadmin/proveedores'),
+      iconColor: 'text-orange-500',
+      bgColor: 'bg-orange-500/10',
+      hoverBg: 'group-hover:bg-orange-500',
+    },
+    inventarioProveedores: {
+      label: 'Inventario Proveedores',
+      icon: Package,
+      description: 'Saldos NAGO y conteos de MP y PP en proveedores',
+      onClick: () => navigate('/superadmin/inventario-proveedores'),
+      iconColor: 'text-orange-500',
+      bgColor: 'bg-orange-500/10',
+      hoverBg: 'group-hover:bg-orange-500',
+    },
+    auditoriaProveedores: {
+      label: 'Auditoría Proveedores',
+      icon: FileSearch,
+      description: 'Conteos, validación y descuadre por proveedor',
+      onClick: () => navigate('/superadmin/auditoria/proveedores'),
+      iconColor: 'text-orange-500',
+      bgColor: 'bg-orange-500/10',
+      hoverBg: 'group-hover:bg-orange-500',
+    },
     ptResponsables: {
       label: 'Responsables PT',
       icon: Users,
@@ -429,6 +456,7 @@ const UnifiedDashboard: React.FC = () => {
           baseActions.auditoriaAlmacen,
           baseActions.auditoriaPlanta,
           baseActions.auditoriaPT,
+          baseActions.auditoriaProveedores,
         ],
       }];
     }
@@ -441,6 +469,7 @@ const UnifiedDashboard: React.FC = () => {
         actions: [
           baseActions.usuarios,
           baseActions.importar,
+          baseActions.proveedores,
         ]
       });
     }
@@ -453,10 +482,12 @@ const UnifiedDashboard: React.FC = () => {
         actions: [
           baseActions.inventarioMP,
           baseActions.inventarioPP,
+          baseActions.inventarioProveedores,
           baseActions.dashboardAuditoria,
           baseActions.auditoriaAlmacen,
           baseActions.auditoriaPlanta,
           baseActions.auditoriaPT,
+          baseActions.auditoriaProveedores,
           baseActions.ubicacionesDuplicadas,
           baseActions.exportarConteos,
         ]

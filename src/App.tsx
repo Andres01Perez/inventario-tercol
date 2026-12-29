@@ -30,6 +30,10 @@ import MaestraPT from "./pages/pt/MaestraPT";
 import UbicacionesPT from "./pages/pt/UbicacionesPT";
 import ResponsablesPT from "./pages/pt/ResponsablesPT";
 import ConteoRoundPT from "./pages/pt/ConteoRoundPT";
+import Proveedores from "./pages/superadmin/Proveedores";
+import InventarioProveedores from "./pages/superadmin/InventarioProveedores";
+import AuditoriaProveedores from "./pages/superadmin/AuditoriaProveedores";
+import ConteoProveedores from "./pages/proveedores/ConteoProveedores";
 
 
 // Configure QueryClient with proper defaults for multi-user isolation
@@ -226,6 +230,39 @@ const App: React.FC = () => (
               element={
                 <ProtectedRoute allowedRoles={['superadmin']}>
                   <ResponsablesPT />
+                </ProtectedRoute>
+              }
+            />
+            {/* Zona Proveedores */}
+            <Route
+              path="/superadmin/proveedores"
+              element={
+                <ProtectedRoute allowedRoles={['superadmin']}>
+                  <Proveedores />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/superadmin/inventario-proveedores"
+              element={
+                <ProtectedRoute allowedRoles={['superadmin']}>
+                  <InventarioProveedores />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/superadmin/auditoria/proveedores"
+              element={
+                <ProtectedRoute allowedRoles={['superadmin', 'visualizador']}>
+                  <AuditoriaProveedores />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/gestion-operativa/proveedores"
+              element={
+                <ProtectedRoute allowedRoles={['superadmin', 'admin_mp', 'admin_pp', 'supervisor']}>
+                  <ConteoProveedores />
                 </ProtectedRoute>
               }
             />
