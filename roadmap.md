@@ -18,3 +18,10 @@
 - [x] Preparar resumen, 10 ejemplos y Excel de verificación; conservar la simulación activa.
 - [x] 167 pruebas y comprobación del botón, de 10 ejemplos, Críticos e Ir a pendientes.
 - [ ] Publicación: espera al usuario; el nuevo botón aún no está en la versión publicada.
+
+## Regla de ERP por bodega (30 dic 2026)
+- [x] Limpiar simulación, aplicar regla (PP con Control reparte como MP; inventario cerrado conserva la suya), regenerar con semilla 2026.
+- [x] Pantallas con ERP de la bodega, "sin ubicación" por bodega, aviso de compartida y "Esperando otra ubicación".
+- [x] 186 pruebas, ensayos deshechos en la base y recorrido en pantalla; informe y Excel de verificación entregados.
+- [ ] Revisar en pantalla la planilla impresa con la marca de compartida, la descarga de Exportar conteos, Carga ERP con archivo real y "Ver como" líder (no se abrieron).
+- [ ] Publicar: la base ya usa la regla nueva; la versión publicada sigue con las pantallas anteriores.
