@@ -621,6 +621,7 @@ export type Database = {
           fecha_inicio: string
           id: string
           nombre: string
+          regla_erp: number
           status: string
           updated_at: string
         }
@@ -632,6 +633,7 @@ export type Database = {
           fecha_inicio?: string
           id?: string
           nombre: string
+          regla_erp?: number
           status?: string
           updated_at?: string
         }
@@ -642,6 +644,7 @@ export type Database = {
           fecha_inicio?: string
           id?: string
           nombre?: string
+          regla_erp?: number
           status?: string
           updated_at?: string
         }
@@ -2097,18 +2100,32 @@ export type Database = {
         }
         Returns: number
       }
-      erp_bodega_ctl: {
-        Args: {
-          _bodega: string
-          _cant_alm_mp: number
-          _cant_alm_pp: number
-          _cant_pld: number
-          _cant_plr: number
-          _control: string
-          _material_type: Database["public"]["Enums"]["material_type"]
-        }
-        Returns: number
-      }
+      erp_bodega_ctl:
+        | {
+            Args: {
+              _bodega: string
+              _cant_alm_mp: number
+              _cant_alm_pp: number
+              _cant_pld: number
+              _cant_plr: number
+              _control: string
+              _material_type: Database["public"]["Enums"]["material_type"]
+            }
+            Returns: number
+          }
+        | {
+            Args: {
+              _bodega: string
+              _cant_alm_mp: number
+              _cant_alm_pp: number
+              _cant_pld: number
+              _cant_plr: number
+              _control: string
+              _material_type: Database["public"]["Enums"]["material_type"]
+              _regla: number
+            }
+            Returns: number
+          }
       erp_carga_aplicar: {
         Args: {
           _archivo: string
@@ -2429,6 +2446,17 @@ export type Database = {
         Args: { _inventory_id: string; _texto: string; _tipo: string }
         Returns: Json
       }
+      referencias_sin_ubicacion: {
+        Args: { _bodega?: string; _inventory_id: string }
+        Returns: {
+          bodega: string
+          control: boolean
+          erp_bodega: number
+          erp_total: number
+          familia: string
+          referencia: string
+        }[]
+      }
       registrar_conteo_en_existente: {
         Args: { _cantidad: number; _location_id: string; _round?: number }
         Returns: Json
@@ -2485,6 +2513,19 @@ export type Database = {
         Returns: Json
       }
       simulacion_limpiar: { Args: { _inventory_id: string }; Returns: Json }
+      ubicaciones_compartidas: {
+        Args: { _inventory_id: string }
+        Returns: {
+          bodega: string
+          esperando: boolean
+          falta: boolean
+          location_id: string
+          n_ubicaciones: number
+          otras: Json
+          referencia: string
+          ronda: number
+        }[]
+      }
       ubicaciones_duplicadas_base: {
         Args: { _inventory_id: string }
         Returns: {
