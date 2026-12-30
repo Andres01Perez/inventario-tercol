@@ -181,7 +181,10 @@ const ErpPrevisualizacion: React.FC<Props> = ({ ev, esActualizar, resoluciones, 
           {ev.controlPP && (
             <div className="rounded-lg border border-border p-3 text-sm">
               <p className="font-medium">Control de PP</p>
-              <p>Archivo: <strong>{ev.controlPP.controladas}</strong> controladas (Almacén) y <strong>{ev.controlPP.noControladas}</strong> no controladas (Planta).</p>
+              <p>Archivo: <strong>{ev.controlPP.controladas}</strong> controladas (Almacén = C.Alm; Planta = C.PLd + C.PLr) y <strong>{ev.controlPP.noControladas}</strong> no controladas (todo en Planta).</p>
+              {ev.repartoPP && (
+                <p>PP con Control: <strong>{ev.repartoPP.almacen.toLocaleString('es-CO')}</strong> a Almacén y <strong>{ev.repartoPP.planta.toLocaleString('es-CO')}</strong> a Planta ({ev.repartoPP.conSaldoPlanta} con saldo en Planta).</p>
+              )}
               <p className="text-muted-foreground">{esActualizar ? 'Inventario abierto' : 'Inventario nuevo'}: {ev.controlPP.actualControladas} controladas y {ev.controlPP.actualNoControladas} no controladas.</p>
             </div>
           )}
@@ -225,8 +228,8 @@ const ErpPrevisualizacion: React.FC<Props> = ({ ev, esActualizar, resoluciones, 
                   {ev.cambiosControl.slice(0, MAX).map((c) => (
                     <TableRow key={c.referencia} className={c.bloquea && !c.mantener ? 'bg-destructive/5' : undefined}>
                       <TableCell className="font-mono text-xs">{c.referencia}</TableCell>
-                      <TableCell>{c.antes ? 'Controlada (Almacén)' : 'No controlada (Planta)'}</TableCell>
-                      <TableCell>{c.despues ? 'Controlada (Almacén)' : 'No controlada (Planta)'}</TableCell>
+                      <TableCell>{c.antes ? 'Controlada (Almacén y Planta)' : 'No controlada (solo Planta)'}</TableCell>
+                      <TableCell>{c.despues ? 'Controlada (Almacén y Planta)' : 'No controlada (solo Planta)'}</TableCell>
                       <TableCell className="text-right">{c.ubicaciones}</TableCell>
                       <TableCell>
                         {c.bloquea ? (

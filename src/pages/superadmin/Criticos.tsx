@@ -1,3 +1,4 @@
+import { erpPorBodega, type BodegaAuditoria } from '@/lib/bodegaAuditoria';
 import React from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
@@ -37,22 +38,25 @@ interface CriticalReference {
   material_type: string;
   control: string | null;
   cant_total_erp: number | null;
+  /** ERP de las bodegas de auditoría que están en Críticos (con el que se compara el C5). */
+  erp_bodega: number;
+  bodegas_criticas: BodegaAuditoria[];
   count_history: CountHistoryEntry[] | null;
   locations: Location[];
   count_summary?: CountSummary;
 }
 
 const Criticos: React.FC = () => {
-  const { inventoryId } = useInventory();
+  const { inventoryId, inventory } = useInventory();
   // OPTIMIZED: Fetch critical references with batch queries (eliminates N+1)
   const { data: criticalReferences = [], isLoading, refetch } = useQuery({
-    queryKey: ['critical-references', inventoryId],
+    queryKey: ['critical-references', inventoryId, inventory?.regla_erp ?? 2],
     enabled: !!inventoryId,
     queryFn: async () => {
       // 1. Get all inventory_master with audit_round = 5
       const { data: masters, error: mastersError } = await supabase
         .from('inventory_master')
-        .select('referencia, material_type, control, cant_total_erp, count_history')
+        .select('referencia, material_type, control, cant_total_erp, count_history, cant_alm_mp, cant_alm_pp, cant_pld, cant_plr, status_alm, status_pl, audit_round_alm, audit_round_pl')
         .eq('inventory_id', inventoryId!)
         .eq('audit_round', 5);
 
@@ -62,14 +66,26 @@ const Criticos: React.FC = () => {
       const references = masters.map(m => m.referencia);
 
       // 2. Batch fetch ALL locations for all critical references
-      const { data: allLocations } = await supabase
-        .from('locations')
+      // Bodegas de auditoría en Críticos por referencia: el ERP de comparación y las ubicaciones son solo los de esas bodegas.
+      const criticas = new Map<string, BodegaAuditoria[]>(masters.map((m) => {
+        const b: BodegaAuditoria[] = [];
+        if (m.audit_round_alm === 5 || m.status_alm === 'critico') b.push('almacen');
+        if (m.audit_round_pl === 5 || m.status_pl === 'critico') b.push('planta');
+        return [m.referencia, b];
+      }));
+
+      const { data: todas } = await supabase
+        .from('locations_bodega_view')
         .select(`
           id, master_reference, location_name, location_detail,
-          subcategoria, observaciones, punto_referencia, metodo_conteo, lio_conteo
+          subcategoria, observaciones, punto_referencia, metodo_conteo, lio_conteo, bodega
         `)
         .eq('inventory_id', inventoryId!)
         .in('master_reference', references);
+      const allLocations = (todas ?? []).filter((l) => {
+        const b = criticas.get(l.master_reference as string) ?? [];
+        return b.length === 0 || !l.bodega || b.includes(l.bodega as BodegaAuditoria);
+      }) as unknown as Location[];
 
       if (!allLocations || allLocations.length === 0) return [];
 
@@ -134,6 +150,9 @@ const Criticos: React.FC = () => {
           material_type: master.material_type,
           control: master.control,
           cant_total_erp: master.cant_total_erp,
+          bodegas_criticas: criticas.get(master.referencia) ?? [],
+          erp_bodega: ((criticas.get(master.referencia) ?? []).length ? criticas.get(master.referencia)! : (['almacen', 'planta'] as BodegaAuditoria[]))
+            .reduce((s, b) => s + erpPorBodega(master, b, inventory?.regla_erp ?? 2), 0),
           count_history: parsedHistory,
           locations: filteredLocations,
           count_summary: countSummary,

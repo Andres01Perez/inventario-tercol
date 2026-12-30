@@ -9,6 +9,8 @@ import { useInventory } from '@/contexts/InventoryContext';
 import { groupLocationsByBodega } from '@/lib/groupLocations';
 import { useAuth } from '@/contexts/AuthContext';
 import ColumnPicker, { useColumnas } from '@/components/shared/ColumnPicker';
+import { useCompartidas } from '@/hooks/useCompartidas';
+import { textosCompartida } from '@/lib/compartidas';
 import { claveColumnas } from '@/lib/columnas';
 import { useColumnasVaciasAuditoria } from '@/hooks/useColumnasVaciasAuditoria';
 import { useAjustesVigentes } from '@/hooks/useAjustesCierre';
@@ -192,6 +194,13 @@ const AuditoriaBodegaTable: React.FC<Props> = ({ bodega, materialType }) => {
   const [puntoFilter, setPuntoFilter] = useState('all');
   React.useEffect(() => { setPuntoFilter('all'); }, [locationFilter]);
   const [sharedLocationsOnly, setSharedLocationsOnly] = useState(false);
+  // "Esperando otra ubicación": referencias que no avanzan porque falta el conteo de otra ubicación de la misma bodega.
+  const [esperandoOnly, setEsperandoOnly] = useState(false);
+  const { data: compartidas } = useCompartidas(inventoryId);
+  const refsEsperando = useMemo(
+    () => [...new Set((compartidas?.rows ?? []).filter((c) => c.esperando && c.bodega === bodega).map((c) => c.referencia))].sort(),
+    [compartidas, bodega],
+  );
   const [expandedRefs, setExpandedRefs] = useState<Set<string>>(new Set());
 
   const [historyDialogOpen, setHistoryDialogOpen] = useState(false);
@@ -227,6 +236,7 @@ const AuditoriaBodegaTable: React.FC<Props> = ({ bodega, materialType }) => {
     setStatusFilter('all');
     setLocationFilter('all');
     setSharedLocationsOnly(false);
+    setEsperandoOnly(false);
   }, [initialQ]);
 
   React.useEffect(() => {
@@ -234,7 +244,7 @@ const AuditoriaBodegaTable: React.FC<Props> = ({ bodega, materialType }) => {
     return () => clearTimeout(timer);
   }, [searchQuery]);
 
-  const queryKeyBase = ['audit-bodega', bodega, materialType, inventoryId, debouncedSearch, statusFilter, locationFilter, puntoFilter];
+  const queryKeyBase = ['audit-bodega', bodega, materialType, inventoryId, debouncedSearch, statusFilter, locationFilter, puntoFilter, esperandoOnly ? refsEsperando.join('|') : ''];
 
   // Ubicaciones disponibles para el filtro (solo de esta bodega/familia)
   const { data: locationOptions } = useQuery({
@@ -304,6 +314,7 @@ const AuditoriaBodegaTable: React.FC<Props> = ({ bodega, materialType }) => {
       if (statusFilter !== 'all') q = q.eq('bodega_status', statusFilter); else q = q.neq('bodega_status', 'n/a');
       if (locationFilter !== 'all') q = q.eq('location_name', locationFilter);
       if (puntoFilter !== 'all') q = q.eq('punto_referencia', puntoFilter);
+      if (esperandoOnly) q = q.in('master_reference', refsEsperando.length ? refsEsperando : ['']);
       const { count, error } = await q;
       if (error) throw error;
       return count || 0;
@@ -340,6 +351,7 @@ const AuditoriaBodegaTable: React.FC<Props> = ({ bodega, materialType }) => {
       if (statusFilter !== 'all') q = q.eq('bodega_status', statusFilter); else q = q.neq('bodega_status', 'n/a');
       if (locationFilter !== 'all') q = q.eq('location_name', locationFilter);
       if (puntoFilter !== 'all') q = q.eq('punto_referencia', puntoFilter);
+      if (esperandoOnly) q = q.in('master_reference', refsEsperando.length ? refsEsperando : ['']);
 
       const { data: locs, error } = await q;
       if (error) throw error;
@@ -910,9 +922,15 @@ const AuditoriaBodegaTable: React.FC<Props> = ({ bodega, materialType }) => {
         <div className="w-[240px] min-w-[240px] px-3 sticky left-0 z-10 bg-card pl-10">
           <div className="flex items-center gap-2 flex-wrap">
             <span className="text-muted-foreground text-sm">{subIndex === group.displayRows.length - 1 ? '└' : '├'} {row.locationName || `Ubic ${subIndex + 1}`}</span>
+            {compartidas?.porUbicacion.get(row.locationId)?.falta && compartidas.porUbicacion.get(row.locationId)?.esperando && (
+              <Badge className="bg-amber-500/20 text-amber-700 border-amber-500/30 text-[10px]">Falta su conteo</Badge>
+            )}
             {isDiscovered && <Badge className="bg-amber-500/20 text-amber-600 border-amber-500/30 text-[10px]">C{row.discoveredAtRound}</Badge>}
             {isValidated && <Badge className="bg-green-500/20 text-green-600 border-green-500/30 text-[10px] gap-1"><CheckCircle2 className="w-3 h-3" />C{row.validatedAtRound}</Badge>}
           </div>
+          {textosCompartida(compartidas?.porUbicacion.get(row.locationId)).map((t) => (
+            <div key={t} className="text-[10px] leading-tight text-amber-700 dark:text-amber-400 truncate" title={t}>{t}</div>
+          ))}
         </div>
         {columnas.ve('info') && <div className="w-[50px] min-w-[50px] px-2"><LocationInfoPopover row={row} /></div>}
         {columnas.ve('erp') && <div className="w-[90px] min-w-[90px] px-2 text-right text-muted-foreground">-</div>}
@@ -972,6 +990,12 @@ const AuditoriaBodegaTable: React.FC<Props> = ({ bodega, materialType }) => {
           <div className="flex items-center gap-2 px-3 py-2 border rounded-lg bg-background">
             <Switch id={`shared-${bodega}-${materialType}`} checked={sharedLocationsOnly} onCheckedChange={setSharedLocationsOnly} />
             <Label htmlFor={`shared-${bodega}-${materialType}`} className="text-sm cursor-pointer whitespace-nowrap">Solo compartidas</Label>
+          </div>
+          <div className="flex items-center gap-2 px-3 py-2 border rounded-lg bg-background" title="Referencias que no avanzan porque falta el conteo de otra ubicación de la misma bodega">
+            <Switch id={`esperando-${bodega}-${materialType}`} checked={esperandoOnly} onCheckedChange={setEsperandoOnly} />
+            <Label htmlFor={`esperando-${bodega}-${materialType}`} className="text-sm cursor-pointer whitespace-nowrap">
+              Esperando otra ubicación{refsEsperando.length > 0 ? ` (${refsEsperando.length})` : ''}
+            </Label>
           </div>
         </div>
       </div>

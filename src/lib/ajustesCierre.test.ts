@@ -4,8 +4,11 @@ import * as XLSX from 'xlsx';
 import { parseAjusteNumber, parseAjustesExcel, repartirAjuste, validateAjuste, type AjusteInput } from './ajustesCierre';
 const row: AjusteInput = { fila: 2, referencia: 'A', bodega: 'planta', familia: 'PP', cantidad_final: 10, motivo: 'Cierre', soporte: 'Excel V280', observacion: '' };
 describe('Ajustes de cierre', () => {
-  it('PP sin control solo se aplica en planta', () => expect(validateAjuste({ ...row, bodega: 'almacen' }, { familia: 'PP', control: null })).toContain('PP en bodega contraria al Control'));
-  it('PP controlada solo se aplica en almacén', () => expect(validateAjuste(row, { familia: 'PP', control: '1' })).toContain('PP en bodega contraria al Control'));
+  it('PP sin control solo se aplica en planta', () => expect(validateAjuste({ ...row, bodega: 'almacen' }, { familia: 'PP', control: null })).toContain('PP sin Control: se audita en Planta'));
+  it('PP controlada se puede ajustar en almacén y en planta', () => {
+    expect(validateAjuste(row, { familia: 'PP', control: '1' })).toEqual([]);
+    expect(validateAjuste({ ...row, bodega: 'almacen' }, { familia: 'PP', control: '1' })).toEqual([]);
+  });
   it('rechaza referencia inexistente', () => expect(validateAjuste(row)).toContain('Referencia inexistente'));
   it('rechaza familia distinta', () => expect(validateAjuste(row, { familia: 'MP', control: null })).toContain('Familia distinta a la maestra'));
   it('rechaza duplicados referencia+bodega', () => expect(validateAjuste(row, { familia: 'PP', control: null }, true)).toContain('Duplicada: referencia + bodega'));

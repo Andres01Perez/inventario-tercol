@@ -19,14 +19,14 @@ export const INSTRUCCIONES_PLANTILLA = [
   'Una referencia en dos bodegas físicas = dos filas. En la misma bodega física, una sola fila.',
   '',
   'Qué hoja usar',
-  'Almacen: MP (incluye INSUMO) y PP con Control. Se audita en Almacén.',
-  'Produccion: PP sin Control y MP que está físicamente en planta. Se audita en Planta.',
+  'Almacen: MP (incluye INSUMO) y PP con Control que están en almacén. Se audita en Almacén.',
+  'Produccion: PP sin Control, y MP o PP con Control que están físicamente en planta. Se audita en Planta.',
   'Producto terminado: Piso y Ubicación por referencia; Unidad de empaque se usa como U.E.',
   '',
   'Reglas de la carga',
   'Filas sin Bodega o sin Ubicación no se cargan: quedan en el reporte como "pendientes de ubicar".',
   'Las columnas de costos y Nota se ignoran (los costos se cargan en Actualizar costos).',
-  'Una PP con Control en la hoja Produccion (o sin Control en Almacen) se rechaza: el Control del ERP manda.',
+  'Una PP sin Control en la hoja Almacen se rechaza: se audita en Planta. La PP con Control puede ir en las dos hojas.',
 ];
 
 export interface CatalogoFila { bodega_fisica: string; punto: string }

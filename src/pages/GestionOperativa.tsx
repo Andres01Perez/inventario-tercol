@@ -9,10 +9,15 @@ import { Link } from 'react-router-dom';
 import { Truck } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/card';
 import { bodegaDeRol, nombreBodega } from '@/lib/verComo';
+import { useCompartidas } from '@/hooks/useCompartidas';
 
 const GestionOperativa: React.FC = () => {
   const { role, user } = useAuth();
   const { inventoryId } = useInventory();
+  // Referencias que no avanzan porque falta el conteo de otra ubicación (el líder recibe solo las suyas).
+  const { data: compartidas } = useCompartidas(inventoryId, role !== 'lider_proveedores');
+  const miBodega = bodegaDeRol(role);
+  const esperando = [...(compartidas?.esperando ?? [])].filter((k) => !miBodega || k.endsWith(`|${miBodega}`));
 
   const isSupervisor = role === 'supervisor';
   const esLiderProv = role === 'lider_proveedores';
@@ -120,6 +125,12 @@ const GestionOperativa: React.FC = () => {
               </p>
             </div>
             <RoundSelectorCards />
+            {esperando.length > 0 && (
+              <p className="text-sm text-amber-700 dark:text-amber-400" title={esperando.slice(0, 30).map((k) => k.split('|')[0]).join(', ')}>
+                <span className="font-semibold">{esperando.length.toLocaleString('es-CO')}</span>{' '}
+                {esperando.length === 1 ? 'referencia está' : 'referencias están'} esperando otra ubicación: ya tienen el conteo de la ronda en una ubicación y falta el de otra.
+              </p>
+            )}
           </section>
         )}
 

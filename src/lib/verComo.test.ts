@@ -62,11 +62,11 @@ describe('nombres visibles de rol', () => {
 
 describe('bodega de auditoría', () => {
   const admins = { mpIds: ['mp1'], ppIds: ['pp1'] };
-  it('Almacén = MP + PP con Control; Planta = PP sin Control + MP ubicada en planta', () => {
+  it('MP y PP con Control van en Almacén y en Planta; PP sin Control solo en Planta', () => {
     expect(referenciaEnBodega('MP', '🔒', 'almacen')).toBe(true);
     expect(referenciaEnBodega('MP', '🔒', 'planta')).toBe(true);
     expect(referenciaEnBodega('PP', '🔒', 'almacen')).toBe(true);
-    expect(referenciaEnBodega('PP', '🔒', 'planta')).toBe(false);
+    expect(referenciaEnBodega('PP', '🔒', 'planta')).toBe(true);
     expect(referenciaEnBodega('PP', null, 'planta')).toBe(true);
     expect(referenciaEnBodega('PP', null, 'almacen')).toBe(false);
   });
@@ -74,7 +74,7 @@ describe('bodega de auditoría', () => {
     expect(referenciaPropiaDeBodega('MP', '🔒', 'almacen')).toBe(true);
     expect(referenciaPropiaDeBodega('MP', '🔒', 'planta')).toBe(false);
     expect(referenciaPropiaDeBodega('PP', null, 'planta')).toBe(true);
-    expect(filtroMaestraPropia('planta')).toBe('and(material_type.eq.PP,control.is.null)');
+    expect(filtroMaestraPropia('planta')).toBe('and(material_type.eq.PP,control.is.null),and(material_type.eq.PP,cant_pld.gt.0),and(material_type.eq.PP,cant_plr.gt.0)');
   });
   it('la bodega de una ubicación sale de su admin; sin admin, de su referencia', () => {
     expect(bodegaDeUbicacion('mp1', admins)).toBe('almacen');

@@ -55,7 +55,7 @@ export function validateAjuste(row: AjusteInput, master?: { familia: string; con
   if (!master) errors.push('Referencia inexistente');
   else {
     if (row.familia !== master.familia) errors.push('Familia distinta a la maestra');
-    if (master.familia === 'PP' && row.bodega !== (master.control === null ? 'planta' : 'almacen')) errors.push('PP en bodega contraria al Control');
+    if (master.familia === 'PP' && master.control === null && row.bodega !== 'planta') errors.push('PP sin Control: se audita en Planta');
   }
   if (!['MP', 'PP'].includes(row.familia)) errors.push('Familia inválida');
   if (!['almacen', 'planta'].includes(row.bodega)) errors.push('Bodega inválida');

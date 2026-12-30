@@ -23,6 +23,9 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import PrintableSheet from '@/components/supervisor/PrintableSheet';
+import { useCompartidas } from '@/hooks/useCompartidas';
+import { esperaOtraUbicacion, textosCompartida } from '@/lib/compartidas';
+import { filtroUbicacionesBodega } from '@/lib/bodegaAuditoria';
 import AddLocationDialog from '@/components/supervisor/AddLocationDialog';
 import MoverPuntoDialog from '@/components/supervisor/MoverPuntoDialog';
 import { puedeMoverPunto } from '@/lib/moverPunto';
@@ -111,6 +114,17 @@ const GroupedTranscriptionTab: React.FC<GroupedTranscriptionTabProps> = ({
   const { inventoryId, isReadOnly, motivoSoloLectura } = useInventory();
   const queryClient = useQueryClient();
   const isMobile = useIsMobile();
+  const { data: compartidas } = useCompartidas(inventoryId);
+  const avisoCompartida = (locId: string) => {
+    const c = compartidas?.porUbicacion.get(locId);
+    if (!c) return null;
+    return (
+      <div className="mt-0.5 space-y-0.5 text-[11px] leading-tight text-amber-700 dark:text-amber-400">
+        {textosCompartida(c).map((t) => <div key={t}>{t}</div>)}
+        {esperaOtraUbicacion(c) && <div className="font-medium">Esperando otra ubicación</div>}
+      </div>
+    );
+  };
   const [quantities, setQuantities] = useState<Record<string, string>>({});
   const [savingIds, setSavingIds] = useState<Set<string>>(new Set());
   const [isRefreshing, setIsRefreshing] = useState(false);
@@ -172,11 +186,12 @@ const GroupedTranscriptionTab: React.FC<GroupedTranscriptionTabProps> = ({
         query = query.eq('assigned_supervisor_id', user!.id);
       }
 
-      // Apply control filter for admins
+      // Cada admin ve las ubicaciones de su bodega de auditoría (no se filtra por Control:
+      // la MP y la PP con Control pueden estar ubicadas en Almacén y en Planta).
       if (controlFilter === 'not_null') {
-        query = query.not('control', 'is', null);
+        query = query.or(filtroUbicacionesBodega('almacen'));
       } else if (controlFilter === 'null') {
-        query = query.is('control', null);
+        query = query.or(filtroUbicacionesBodega('planta'));
       }
 
       const { data, error } = await query;
@@ -362,8 +377,9 @@ const GroupedTranscriptionTab: React.FC<GroupedTranscriptionTabProps> = ({
           toast.warning(`⚠️ ${masterReference} (${label}) - Pasó a Conteo ${bucket.new_round}`);
         } else if (bucket.action === 'escalate_to_superadmin') {
           toast.error(`🚨 ${masterReference} (${label}) - Escalado a SUPERADMIN (Crítico C5)`);
-        } else if (bucket.action === 'descuadre_sin_ubicaciones') {
-          toast.error(`🚨 ${masterReference} (${label}) - Hay ERP pero no hay ubicaciones cargadas`);
+        } else if (isAdminMode && (bucket.action === 'descuadre_sin_ubicaciones' || bucket.action === 'saldo_sin_ubicacion')) {
+          // Solo para admins: el líder cuenta a ciegas y no debe saber que hay saldo en otra bodega.
+          toast.warning(`⚠️ ${masterReference} (${label}) - Tiene saldo en el sistema y ninguna ubicación allí: queda pendiente`);
         }
       };
 
@@ -371,6 +387,7 @@ const GroupedTranscriptionTab: React.FC<GroupedTranscriptionTabProps> = ({
       notify('Planta', res.planta);
 
       queryClient.invalidateQueries({ queryKey: ['validation-references'] });
+      queryClient.invalidateQueries({ queryKey: ['ubicaciones-compartidas'] });
       queryClient.refetchQueries({ queryKey: ['grouped-transcription-locations'], type: 'active' });
     } catch (err) {
       console.error('Error en validación:', err);
@@ -551,12 +568,12 @@ const GroupedTranscriptionTab: React.FC<GroupedTranscriptionTabProps> = ({
       reasons.push(`✅ audit_round en maestra = ${masterRound}`);
     }
 
-    if (ctrlFilter === 'not_null' && !masterRecord.control) {
-      reasons.push('❌ Filtro control="not_null" pero control es NULL');
-    } else if (ctrlFilter === 'null' && masterRecord.control) {
-      reasons.push(`❌ Filtro control="null" pero control = "${masterRecord.control}"`);
+    if (ctrlFilter === 'not_null' && masterRecord.material_type === 'PP' && !masterRecord.control) {
+      reasons.push('❌ PP sin Control: se audita en Planta, no aparece para el Admin Almacén');
+    } else if (ctrlFilter !== 'all') {
+      reasons.push(`ℹ️ Se listan las ubicaciones de ${ctrlFilter === 'not_null' ? 'Almacén' : 'Planta'}: revise la bodega de cada ubicación`);
     } else {
-      reasons.push(`✅ Filtro control="${ctrlFilter}" pasa (control=${masterRecord.control || 'null'})`);
+      reasons.push('✅ Sin filtro por bodega');
     }
     
     if (!locData || locData.length === 0) {
@@ -899,6 +916,7 @@ const GroupedTranscriptionTab: React.FC<GroupedTranscriptionTabProps> = ({
                             <p className="font-semibold text-sm break-all">{loc.master_reference}</p>
                             <LocationInfoPopover location={loc} />
                           </div>
+                          {avisoCompartida(loc.id)}
                           
                           {/* Línea 2: Ubicación + Input + Guardar */}
                           <div className="flex items-center gap-2">
@@ -973,7 +991,10 @@ const GroupedTranscriptionTab: React.FC<GroupedTranscriptionTabProps> = ({
                               <td className="p-2 text-muted-foreground max-w-[120px] truncate" title={loc.observaciones || ''}>
                                 {loc.observaciones || '-'}
                               </td>
-                              <td className="p-2">{loc.location_name || '-'}</td>
+                              <td className="p-2">
+                                {loc.location_name || '-'}
+                                {avisoCompartida(loc.id)}
+                              </td>
                               <td className="p-2 whitespace-nowrap">{textoMetodo(loc.metodo_conteo, loc.lio_conteo) || '-'}</td>
                               <td className="p-2">
                                 <div className="flex items-center gap-1">

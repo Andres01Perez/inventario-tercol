@@ -10,6 +10,8 @@ export interface Inventory {
   fecha_cierre: string | null;
   status: string;
   created_at: string;
+  /** Regla de ERP por bodega con la que se audita: 1 = anterior (PP con Control todo en Almacén), 2 = vigente. */
+  regla_erp?: number;
 }
 
 interface InventoryContextType {
@@ -63,7 +65,7 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     queryFn: async () => {
       const { data, error } = await supabase
         .from('inventories')
-        .select('id, nombre, fecha_inicio, fecha_cierre, status, created_at')
+        .select('id, nombre, fecha_inicio, fecha_cierre, status, created_at, regla_erp')
         .order('fecha_inicio', { ascending: false })
         .order('created_at', { ascending: false });
       if (error) throw error;

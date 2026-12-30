@@ -31,6 +31,7 @@ import ReadOnlyBanner from '@/components/shared/ReadOnlyBanner';
 import { VerComoBar, VerComoButton } from '@/components/layout/VerComo';
 import { bodegaDeRol, etiquetaRol, nombreBodega, nombreSaludo } from '@/lib/verComo';
 import { filtroMaestraBodega, filtroMaestraPropia } from '@/lib/bodegaAuditoria';
+import { fetchSinUbicacion } from '@/hooks/useSinUbicacion';
 
 const UnifiedDashboard: React.FC = () => {
   const { profile, role, signOut } = useAuth();
@@ -130,16 +131,11 @@ const UnifiedDashboard: React.FC = () => {
         // Diferencias: referencias que no cuadraron en el primer conteo y pasaron a otra ronda.
         const enDiferencia = new Set(propias.filter((l) => (l.bodega_round ?? 1) >= 2).map((l) => l.master_reference));
 
-        const { count: sinUbicacion } = await supabase
-          .from('inventory_master')
-          .select('referencia, locations(id)', { count: 'exact', head: true })
-          .eq('inventory_id', inventoryId!)
-          .gt('cant_total_erp', 0)
-          .is('locations', null)
-          .or(filtroMaestraPropia(bodega));
+        // Saldo ERP de su bodega sin ubicación allí (por bodega, no por el total de la referencia).
+        const sinUbicacion = (await fetchSinUbicacion(inventoryId!, bodega)).length;
 
         return {
-          sinUbicacion: sinUbicacion || 0,
+          sinUbicacion,
           referencias: refCount || 0,
           supervisores: lideres.size,
           ubicaciones: propias.length,
@@ -189,15 +185,11 @@ const UnifiedDashboard: React.FC = () => {
         .eq('inventory_id', inventoryId!)
         .eq('audit_round', 5);
 
-      const { count: sinUbicacion } = await supabase
-        .from('inventory_master')
-        .select('referencia, locations(id)', { count: 'exact', head: true })
-        .eq('inventory_id', inventoryId!)
-        .gt('cant_total_erp', 0)
-        .is('locations', null);
+      // Referencias con saldo ERP en Almacén o en Planta y sin ubicación en esa bodega.
+      const sinUbicacion = new Set((await fetchSinUbicacion(inventoryId!)).map((r) => r.referencia)).size;
 
       return {
-        sinUbicacion: sinUbicacion || 0,
+        sinUbicacion,
         usuarios: usersCount || 0,
         referencias: referencesCount || 0,
         ubicaciones: locationsCount || 0,

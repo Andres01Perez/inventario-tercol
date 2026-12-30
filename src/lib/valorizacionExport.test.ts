@@ -41,7 +41,7 @@ const sheets = buildValorizacionSheets(masters, vals, {
     conteo({ referencia: 'PPC', tipo: 'PP', erp: 10, c1: 9, c2: 9, resultado: 'C1=C2', a_montar: 'C1', cant_a_montar: 9 }),
   ],
   planta: [conteo({ referencia: 'PPN', tipo: 'PP', bodega: 'Planta', erp: 10, c1: 7, c2: 7, resultado: 'PL:C1=C2', a_montar: 'C1', cant_a_montar: 7 })],
-});
+}, 1);
 const byName = (name: string) => sheets.find((s) => s.name === name)!;
 const headers = (name: string) => byName(name).columns.map((c) => c.header);
 const cell = (name: string, ref: string, header: string) => {
@@ -67,11 +67,24 @@ describe('exportación de valorización', () => {
     expect(headers('CONTEOS PLANTA PP')).toEqual(['REFERENCIA', 'TIPO', 'BODEGA', 'ERP', 'CONTEO1', 'CONTEO2', 'CONTEO3', 'CONTEO4', 'DIF1', 'DIF2', 'DIF3', 'DIF4', 'RESULTADO', 'A MONTAR', 'CANT A MONTAR']);
   });
 
-  it('PP controlada lleva todo el ERP a Almacén y la no controlada a Planta', () => {
-    expect(erpBodegaCtl(masters[1], 'almacen')).toBe(10);
-    expect(erpBodegaCtl(masters[1], 'planta')).toBe(0);
-    expect(erpBodegaCtl(masters[2], 'almacen')).toBe(0);
-    expect(erpBodegaCtl(masters[2], 'planta')).toBe(10);
+  it('regla vigente: la PP con Control reparte C.Alm a Almacén y PLd + PLr a Planta en el libro', () => {
+    const nuevas = buildValorizacionSheets(masters, [], { almacen: [], planta: [] });
+    const celda = (name: string, ref: string, header: string) => {
+      const s = nuevas.find((x) => x.name === name)!;
+      const v = s.rows.find((r) => r[0] === ref)![s.columns.map((c) => c.header).indexOf(header)];
+      return v !== null && typeof v === 'object' ? (v as CellFormula).r : v;
+    };
+    expect(celda('PP (ALMACEN)', 'PPC', 'Aux. Alm')).toBe(5);
+    expect(celda('PP (PLANTA)', 'PPC', 'CANT')).toBe(5);
+    expect(celda('PP (ALMACEN)', 'PPN', 'Aux. Alm')).toBe(0);
+    expect(celda('PP (PLANTA)', 'PPN', 'CANT')).toBe(10);
+  });
+
+  it('regla anterior (inventario cerrado): PP controlada lleva todo el ERP a Almacén y la no controlada a Planta', () => {
+    expect(erpBodegaCtl(masters[1], 'almacen', 1)).toBe(10);
+    expect(erpBodegaCtl(masters[1], 'planta', 1)).toBe(0);
+    expect(erpBodegaCtl(masters[2], 'almacen', 1)).toBe(0);
+    expect(erpBodegaCtl(masters[2], 'planta', 1)).toBe(10);
     expect(cell('PP (ALMACEN)', 'PPC', 'Aux. Alm')).toBe(10);
     expect(cell('PP (ALMACEN)', 'PPN', 'Aux. Alm')).toBe(0);
     expect(cell('PP (PLANTA)', 'PPN', 'CANT')).toBe(10);

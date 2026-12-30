@@ -8,6 +8,9 @@ import {
 } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Printer } from 'lucide-react';
+import { useInventory } from '@/contexts/InventoryContext';
+import { useCompartidas } from '@/hooks/useCompartidas';
+import { marcaPlanilla } from '@/lib/compartidas';
 
 interface LocationItem {
   id: string;
@@ -52,6 +55,8 @@ const PrintableSheet: React.FC<PrintableSheetProps> = ({
   locations,
   roundNumber,
 }) => {
+  const { inventoryId } = useInventory();
+  const { data: compartidas } = useCompartidas(inventoryId, open);
   const handlePrint = () => {
     window.print();
   };
@@ -126,7 +131,12 @@ const PrintableSheet: React.FC<PrintableSheetProps> = ({
                 <tr key={loc.id} className="border-b border-muted print:break-inside-avoid">
                   <td className="py-2 px-1">{index + 1}</td>
                   <td className="py-2 px-1">{loc.inventory_master?.material_type || '-'}</td>
-                  <td className="py-2 px-1 font-medium">{loc.master_reference}</td>
+                  <td className="py-2 px-1 font-medium">
+                    {loc.master_reference}
+                    {marcaPlanilla(compartidas?.porUbicacion.get(loc.id)?.n_ubicaciones) && (
+                      <div className="text-[10px] font-normal italic">{marcaPlanilla(compartidas?.porUbicacion.get(loc.id)?.n_ubicaciones)}</div>
+                    )}
+                  </td>
                   <td className="py-2 px-1">{loc.subcategoria || '-'}</td>
                   <td className="py-2 px-1 text-xs max-w-[100px] truncate">{loc.observaciones || '-'}</td>
                   <td className="py-2 px-1">{loc.location_name || '-'}</td>

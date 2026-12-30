@@ -35,7 +35,7 @@ import EditableCell from '@/components/shared/EditableCell';
 import { formatoCantidad, formatoCosto } from '@/lib/formatoNumero';
 
 /** El Control se guarda como un candado; en pantalla se explica. */
-const formatoControl = (v: unknown) => (String(v ?? '').trim() === '🔒' ? 'Con Control (Almacén)' : String(v ?? ''));
+const formatoControl = (v: unknown) => (String(v ?? '').trim() === '🔒' ? 'Con Control' : String(v ?? ''));
 import {
   Pagination,
   PaginationContent,

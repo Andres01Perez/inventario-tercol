@@ -232,6 +232,8 @@ export interface SaldoFuera { proveedor: string; referencia: string; tipo: strin
 export interface ErpEvaluacion {
   resumen: ResumenHoja[];
   controlPP: { controladas: number; noControladas: number; actualControladas: number; actualNoControladas: number } | null;
+  /** PP con Control del archivo: cuántas traen saldo en Planta y cómo se reparte su saldo entre las dos bodegas de auditoría. */
+  repartoPP: { conSaldoPlanta: number; almacen: number; planta: number } | null;
   za: { hoja: Familia; referencias: number; unidades: number }[];
   errores: Problema[];
   advertencias: Problema[];
@@ -306,6 +308,11 @@ export function evaluarCarga(a: ErpArchivo, h: ErpHechos, res: Resoluciones = SI
   const controlPP = a.hojas.pp ? {
     controladas: a.pp.filter((f) => f.control).length, noControladas: a.pp.filter((f) => !f.control).length,
     actualControladas: deFamilia('PP').filter((m) => m.control).length, actualNoControladas: deFamilia('PP').filter((m) => !m.control).length,
+  } : null;
+  const ppCtl = a.pp.filter((f) => f.control);
+  const repartoPP = a.hojas.pp ? {
+    conSaldoPlanta: ppCtl.filter((f) => f.pld + f.plr > 0).length,
+    almacen: suma(ppCtl, (f) => f.alm), planta: suma(ppCtl, (f) => f.pld + f.plr),
   } : null;
   const za = ([['MP', a.mp], ['PP', a.pp]] as [Familia, FilaMaestra[]][])
     .filter(([fam]) => viene(fam))
@@ -488,7 +495,7 @@ export function evaluarCarga(a: ErpArchivo, h: ErpHechos, res: Resoluciones = SI
   const pendientes = provSinResolver.length + referenciasPendientes.length;
 
   return {
-    resumen, controlPP, za, errores, advertencias, nuevas, desaparecen, cambiosErp, cambiosControl, auditadas,
+    resumen, controlPP, repartoPP, za, errores, advertencias, nuevas, desaparecen, cambiosErp, cambiosControl, auditadas,
     proveedores, referenciasPendientes, conciliacion, fuera, pendientes,
     puedeAplicar: errores.length === 0 && pendientes === 0 && (a.hojas.mp || a.hojas.pp || a.hojas.pt || a.hojas.prov),
   };

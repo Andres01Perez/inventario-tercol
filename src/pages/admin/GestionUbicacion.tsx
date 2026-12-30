@@ -36,7 +36,7 @@ import { useSubcategorias } from '@/hooks/useSubcategorias';
 import { useAdminsBodega } from '@/hooks/useAdminsBodega';
 import { useSoloLectura } from '@/components/shared/SoloLectura';
 import { bodegaDeRol, etiquetaRol, nombreBodega } from '@/lib/verComo';
-import { filtroMaestraBodega, filtroMaestraPropia, ubicacionEnBodega } from '@/lib/bodegaAuditoria';
+import { filtroMaestraBodega, ubicacionEnBodega } from '@/lib/bodegaAuditoria';
 import { descargarPlantillaTercol } from '@/lib/ubicacionesPlantilla';
 import ColumnPicker, { ColumnaDef, useColumnas } from '@/components/shared/ColumnPicker';
 import * as XLSX from 'xlsx';
@@ -62,6 +62,8 @@ import { useToast } from '@/hooks/use-toast';
 import EditableCell from '@/components/shared/EditableCell';
 import SupervisorSelect from '@/components/shared/SupervisorSelect';
 import { useSupervisors } from '@/hooks/useSupervisors';
+import { useSinUbicacion } from '@/hooks/useSinUbicacion';
+import { formatoCantidad } from '@/lib/formatoNumero';
 import {
   Pagination,
   PaginationContent,
@@ -113,6 +115,10 @@ interface LocationRow {
   isFirstOfGroup: boolean;
   groupSize: number;
   hasNoLocations?: boolean;
+  /** Vista "sin ubicación": bodega de auditoría donde hay saldo sin ubicar, con su ERP y el total de la referencia. */
+  sinBodega?: 'almacen' | 'planta';
+  erpBodega?: number;
+  erpTotal?: number;
 }
 
 const GestionUbicacion: React.FC = () => {
@@ -157,6 +163,10 @@ const GestionUbicacion: React.FC = () => {
   // Use cached supervisors hook
   const { data: supervisors } = useSupervisors();
   const { inventoryId } = useInventory();
+  // Saldo ERP sin ubicación, por bodega de auditoría: una MP o PP con Control con saldo en Planta y sin
+  // ubicación en Planta cuenta como "sin ubicación en Planta" aunque esté ubicada en Almacén.
+  const { data: sinRows = [] } = useSinUbicacion(inventoryId, miBodega, !!role);
+  const sinUbicacion = sinRows.length;
   const { data: subcategorias = [] } = useSubcategorias(inventoryId);
 
   const hasActiveFilters = filterTipo !== 'all' || filterSubcategoria || filterBodegaFisica !== 'all' || filterPunto !== 'all' || filterSupervisor !== 'all';
@@ -174,8 +184,21 @@ const GestionUbicacion: React.FC = () => {
 
   // Query from inventory_master so references without any location are still visible.
   const { data, isLoading, refetch, isFetching } = useQuery({
-    queryKey: ['admin-inventory', profile?.id, role, searchTerm, currentPage, filterTipo, filterSubcategoria, filterUbicacion, filterObservacion, filterSupervisor, inventoryId, vista, filterBodegaFisica, filterPunto, adminsBodega?.mpIds.join(','), adminsBodega?.ppIds.join(',')],
+    queryKey: ['admin-inventory', profile?.id, role, searchTerm, currentPage, filterTipo, filterSubcategoria, filterUbicacion, filterObservacion, filterSupervisor, inventoryId, vista, filterBodegaFisica, filterPunto, adminsBodega?.mpIds.join(','), adminsBodega?.ppIds.join(','), vista === 'sin' ? sinRows.length : 0],
     queryFn: async () => {
+      if (vista === 'sin') {
+        const term = searchTerm.trim().toLowerCase();
+        const filtradas = sinRows.filter((r) =>
+          (filterTipo !== 'MP' && filterTipo !== 'PP' || r.familia === filterTipo) && (!term || r.referencia.toLowerCase().includes(term)));
+        const from = (currentPage - 1) * ITEMS_PER_PAGE;
+        return {
+          total: filtradas.length,
+          rows: filtradas.slice(from, from + ITEMS_PER_PAGE).map((r): LocationRow => ({
+            referencia: r.referencia, material_type: r.familia as 'MP' | 'PP', control: r.control ? '🔒' : null, location: null,
+            isFirstOfGroup: true, groupSize: 0, hasNoLocations: true, sinBodega: r.bodega, erpBodega: r.erp_bodega, erpTotal: r.erp_total,
+          })),
+        };
+      }
       const locationRelation = vista === 'cargadas' ? 'locations!inner' : 'locations';
 
       let query = supabase
@@ -206,10 +229,7 @@ const GestionUbicacion: React.FC = () => {
       // Cada admin ve lo que se audita en su bodega: MP va en cualquiera; PP según el Control.
       // "Sin ubicación" lista solo las referencias propias de la bodega (una MP sin ubicar es de Almacén).
       if (miBodega) {
-        query = query.or(vista === 'sin' ? filtroMaestraPropia(miBodega) : filtroMaestraBodega(miBodega));
-      }
-      if (vista === 'sin') {
-        query = query.is('locations', null).gt('cant_total_erp', 0);
+        query = query.or(filtroMaestraBodega(miBodega));
       }
 
       // Filter by material type
@@ -355,34 +375,12 @@ const GestionUbicacion: React.FC = () => {
 
   const totalPages = Math.ceil((data?.total || 0) / ITEMS_PER_PAGE);
 
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const filtroRol = (q: any) =>
-    miBodega ? q.or(filtroMaestraPropia(miBodega)) : q;
-
-  // Referencias con saldo ERP que todavía no tienen ninguna ubicación
-  const { data: sinUbicacion = 0 } = useQuery({
-    queryKey: ['admin-inventory', 'sin-ubicacion', role, inventoryId],
-    enabled: !!role && !!inventoryId,
-    queryFn: async () => {
-      const { count, error } = await filtroRol(
-        supabase.from('inventory_master').select('referencia, locations(id)', { count: 'exact', head: true })
-          .eq('inventory_id', inventoryId!).gt('cant_total_erp', 0).is('locations', null));
-      if (error) throw error;
-      return count ?? 0;
-    },
-  });
-
-  const descargarSinUbicacion = async () => {
-    const filas: Array<{ Referencia: string; Tipo: string; Control: string; 'Saldo ERP': number }> = [];
-    for (let from = 0; ; from += 1000) {
-      const { data: page, error } = await filtroRol(
-        supabase.from('inventory_master').select('referencia, material_type, control, cant_total_erp, locations(id)')
-          .eq('inventory_id', inventoryId!).gt('cant_total_erp', 0).is('locations', null))
-        .order('referencia').range(from, from + 999);
-      if (error) { toast({ title: 'No se pudo descargar', description: error.message, variant: 'destructive' }); return; }
-      (page ?? []).forEach((r: { referencia: string; material_type: string; control: string | null; cant_total_erp: number | null }) => filas.push({ Referencia: r.referencia, Tipo: r.material_type, Control: r.control ? 'Sí' : 'No', 'Saldo ERP': Number(r.cant_total_erp ?? 0) }));
-      if (!page || page.length < 1000) break;
-    }
+  const descargarSinUbicacion = () => {
+    const filas = sinRows.map((r) => ({
+      Referencia: r.referencia, Tipo: r.familia, Control: r.control ? 'Sí' : 'No',
+      'Bodega sin ubicación': r.bodega === 'almacen' ? 'Almacén' : 'Planta',
+      'Saldo ERP de la bodega': r.erp_bodega, 'Saldo ERP total': r.erp_total,
+    }));
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(filas), 'Sin ubicación');
     XLSX.writeFile(wb, `Referencias_sin_ubicacion_${new Date().toISOString().slice(0, 10)}.xlsx`);
@@ -430,7 +428,7 @@ const GestionUbicacion: React.FC = () => {
             </>
           ) : sinUbicacion > 0 && (
             <Button variant="ghost" size="sm" className="text-amber-600 hover:text-amber-700" onClick={() => { clearFilters(); setVista('sin'); }}>
-              {sinUbicacion.toLocaleString('es-CO')} {sinUbicacion === 1 ? 'referencia' : 'referencias'} con saldo ERP sin ubicación
+              {sinUbicacion.toLocaleString('es-CO')} {sinUbicacion === 1 ? 'saldo ERP' : 'saldos ERP'} sin ubicación{miBodega ? ` en ${adminTypeLabel}` : ' (por bodega)'}
             </Button>
           )}
           <ColumnPicker columnas={columnas} />
@@ -599,7 +597,7 @@ const GestionUbicacion: React.FC = () => {
                       lastReferencia = row.referencia;
                     }
                     const isEvenGroup = groupIndex % 2 === 0;
-                    const rowKey = row.location?.id || `${row.referencia}-add-${index}`;
+                    const rowKey = row.location?.id || `${row.referencia}-${row.sinBodega ?? 'add'}-${index}`;
                     const stickyBg = isEvenGroup ? 'bg-muted' : 'bg-card';
 
                     // Referencia sin ubicaciones (solo en la vista "sin ubicación")
@@ -613,7 +611,12 @@ const GestionUbicacion: React.FC = () => {
                           </TableCell>
                           <TableCell className={`font-medium sticky left-0 z-10 ${stickyBg}`}>{row.referencia}</TableCell>
                           <TableCell colSpan={Math.max(columnas.visibles - 3, 1)} className="text-muted-foreground text-sm italic">
-                            Sin ubicación
+                            Sin ubicación en {row.sinBodega === 'planta' ? 'Planta' : 'Almacén'}
+                            {row.erpBodega !== undefined && (
+                              <span className="not-italic"> · saldo ERP de la bodega {formatoCantidad(row.erpBodega)}
+                                {row.erpTotal !== undefined && row.erpTotal !== row.erpBodega ? ` (total ${formatoCantidad(row.erpTotal)})` : ''}
+                              </span>
+                            )}
                           </TableCell>
                           <TableCell>
                             <Button

@@ -50,6 +50,8 @@ interface CriticalReference {
   material_type: string;
   control: string | null;
   cant_total_erp: number | null;
+  erp_bodega?: number;
+  bodegas_criticas?: Array<'almacen' | 'planta'>;
   count_history: CountHistoryEntry[] | null;
   locations: Location[];
   count_summary?: CountSummary;
@@ -174,7 +176,10 @@ const CriticalReferenceCard: React.FC<CriticalReferenceCardProps> = ({ reference
     saveAndCloseMutation.mutate();
   };
 
-  const erp = reference.cant_total_erp || 0;
+  // Se compara contra el ERP de la bodega de auditoría en Críticos, no contra el total de la referencia.
+  const erp = reference.erp_bodega ?? reference.cant_total_erp ?? 0;
+  const erpTotal = reference.cant_total_erp || 0;
+  const bodegasTxt = (reference.bodegas_criticas ?? []).map((b) => (b === 'almacen' ? 'Almacén' : 'Planta')).join(' y ');
 
   return (
     <Card className="border-red-500/30 bg-red-500/5">
@@ -199,8 +204,11 @@ const CriticalReferenceCard: React.FC<CriticalReferenceCardProps> = ({ reference
           <div className="text-right">
             <div className="flex items-center gap-2 text-lg font-bold">
               <Package className="w-5 h-5 text-muted-foreground" />
-              <span>ERP: {erp.toLocaleString()}</span>
+              <span>ERP{bodegasTxt ? ` ${bodegasTxt}` : ''}: {erp.toLocaleString('es-CO')}</span>
             </div>
+            {erpTotal !== erp && (
+              <p className="text-xs text-muted-foreground">ERP total de la referencia: {erpTotal.toLocaleString('es-CO')}</p>
+            )}
           </div>
         </div>
       </CardHeader>

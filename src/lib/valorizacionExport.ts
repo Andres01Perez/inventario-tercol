@@ -1,5 +1,6 @@
 import { supabase } from '@/integrations/supabase/client';
 import { fetchBodegaRows, type BodegaRow } from '@/lib/conteosBodega';
+import { erpPorBodega } from '@/lib/bodegaAuditoria';
 import type {
   ValorizacionBodega,
   ValorizacionFamilia,
@@ -59,13 +60,9 @@ const n = (v: number | null | undefined) => Number(v) || 0;
 const round1 = (v: number) => Math.round((Number(v) || 0) * 10) / 10;
 const LOCK = '🔒';
 
-/** Misma regla que erp_bodega_ctl en la base: PP vive en una sola bodega según Control. */
-export function erpBodegaCtl(m: MasterCostRow, bodega: ValorizacionBodega): number {
-  if (m.material_type === 'PP') {
-    const owner: ValorizacionBodega = m.control === null || m.control === undefined ? 'planta' : 'almacen';
-    return bodega === owner ? n(m.cant_alm_pp) + n(m.cant_pld) + n(m.cant_plr) : 0;
-  }
-  return bodega === 'almacen' ? n(m.cant_alm_mp) : n(m.cant_pld) + n(m.cant_plr);
+/** Misma regla que erp_bodega_ctl en la base, con la regla del inventario (1 = anterior, 2 = vigente). */
+export function erpBodegaCtl(m: MasterCostRow, bodega: ValorizacionBodega, regla: number = 2): number {
+  return erpPorBodega(m, bodega, regla);
 }
 
 export function colLetter(index: number): string {
@@ -155,7 +152,7 @@ const erpCol = (header: string, width: number, value: PreCol['value'], id?: stri
   header, kind: 'erp', format, width, value, id,
 });
 
-function preColumns(bodega: ValorizacionBodega, familia: ValorizacionFamilia): PreCol[] {
+function preColumns(bodega: ValorizacionBodega, familia: ValorizacionFamilia, regla: number): PreCol[] {
   const control = erpCol('Control', 9, (m) => (m.control === null || m.control === undefined ? null : LOCK), undefined, 'text');
   const ref = erpCol('Referencia', 24, (m) => m.referencia, undefined, 'text');
   const cantPlanta = erpCol(
@@ -164,7 +161,7 @@ function preColumns(bodega: ValorizacionBodega, familia: ValorizacionFamilia): P
     (m, row, L) =>
       familia === 'MP'
         ? { f: `${L.pld}${row}+${L.plr}${row}`, r: n(m.cant_pld) + n(m.cant_plr) }
-        : erpBodegaCtl(m, 'planta'),
+        : erpBodegaCtl(m, 'planta', regla),
     'base'
   );
   if (familia === 'MP') {
@@ -191,7 +188,7 @@ function preColumns(bodega: ValorizacionBodega, familia: ValorizacionFamilia): P
     erpCol('Servicio', 12, (m) => n(m.servicio), undefined, 'cost'),
     erpCol('Costo.U', 14, (m) => n(m.costo_u_pp), 'cost', 'cost'),
     erpCol('Can.Alm', 13, (m) => n(m.cant_alm_pp)),
-    ...(bodega === 'almacen' ? [erpCol('Aux. Alm', 13, (m) => erpBodegaCtl(m, 'almacen'), 'base')] : []),
+    ...(bodega === 'almacen' ? [erpCol('Aux. Alm', 13, (m) => erpBodegaCtl(m, 'almacen', regla), 'base')] : []),
     erpCol('Cant.PLd', 13, (m) => n(m.cant_pld), 'pld'),
     erpCol('Cant.PLr', 13, (m) => n(m.cant_plr), 'plr'),
     ...(bodega === 'planta' ? [cantPlanta] : []),
@@ -205,7 +202,8 @@ function preColumns(bodega: ValorizacionBodega, familia: ValorizacionFamilia): P
 export function buildValorizacionSheets(
   masters: MasterCostRow[],
   valRows: ValorizacionRow[],
-  bodegaRows: Record<ValorizacionBodega, BodegaRow[]>
+  bodegaRows: Record<ValorizacionBodega, BodegaRow[]>,
+  regla: number = 2
 ): SheetModel[] {
   const valuation: SheetModel[] = [];
   const conteos: SheetModel[] = [];
@@ -225,7 +223,7 @@ export function buildValorizacionSheets(
       ]),
     });
 
-    const pre = preColumns(seg.bodega, seg.familia);
+    const pre = preColumns(seg.bodega, seg.familia, regla);
     const L: Record<string, string> = {};
     pre.forEach((c, i) => { if (c.id) L[c.id] = colLetter(i); });
     const p = pre.length;
@@ -256,7 +254,7 @@ export function buildValorizacionSheets(
     const rows = familyMasters.map((m, idx) => {
       const row = idx + 2;
       const c = cMap.get(m.referencia);
-      const base = erpBodegaCtl(m, seg.bodega);
+      const base = erpBodegaCtl(m, seg.bodega, regla);
       const cost = seg.familia === 'MP' ? n(m.costo_u_mp) : n(m.costo_u_pp);
       const counts = c?.c ?? [0, 0, 0, 0];
       const cant = c?.cant ?? 0;
@@ -359,13 +357,16 @@ export async function buildValorizacionWorkbook(
   valRows: ValorizacionRow[],
   resumen: ValorizacionResumenRow[]
 ): Promise<{ blob: Blob; gap: number }> {
-  const [masters, almacen, planta, { default: ExcelJS }] = await Promise.all([
+  const [masters, regla, almacen, planta, { default: ExcelJS }] = await Promise.all([
     fetchMasters(inventoryId),
+    // La regla de ERP por bodega es la del inventario: un inventario cerrado conserva la suya.
+    supabase.from('inventories').select('regla_erp').eq('id', inventoryId).maybeSingle()
+      .then(({ data, error }) => { if (error) throw error; return Number(data?.regla_erp ?? 2); }),
     fetchBodegaRows(inventoryId, 'almacen'),
     fetchBodegaRows(inventoryId, 'planta'),
     import('exceljs'),
   ]);
-  const sheets = buildValorizacionSheets(masters, valRows, { almacen, planta });
+  const sheets = buildValorizacionSheets(masters, valRows, { almacen, planta }, regla);
   const buffer = await writeSheets(ExcelJS, sheets);
   return {
     blob: new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }),

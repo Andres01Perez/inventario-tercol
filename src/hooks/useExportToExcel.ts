@@ -172,6 +172,8 @@ export function useExportToExcel() {
         location_name: string | null;
         location_detail: string | null;
         subcategoria: string | null;
+        bodega: string | null;
+        bodega_erp: number | null;
       }[] = [];
 
       const batchSize = 100;
@@ -180,9 +182,10 @@ export function useExportToExcel() {
         // Paginación interna: un lote de referencias puede tener más de 1000 ubicaciones
         let from = 0;
         while (true) {
+          // La vista trae la bodega de auditoría de cada ubicación y el ERP de esa bodega (no el total de la referencia).
           let query = supabase
-            .from('locations')
-            .select('id, master_reference, location_name, location_detail, subcategoria')
+            .from('locations_bodega_view')
+            .select('id, master_reference, location_name, location_detail, subcategoria, bodega, bodega_erp')
             .eq('inventory_id', inventoryId!)
             .in('master_reference', batchRefs);
 
@@ -263,7 +266,9 @@ export function useExportToExcel() {
           ubicacion: loc.location_name || '',
           detalle: loc.location_detail || '',
           subcategoria: loc.subcategoria || '',
-          cant_erp: master?.cant_total_erp ?? '',
+          bodega: loc.bodega === 'almacen' ? 'Almacén' : loc.bodega === 'planta' ? 'Planta' : '',
+          cant_erp: loc.bodega ? Number(loc.bodega_erp ?? 0) : '',
+          cant_erp_total: master?.cant_total_erp ?? '',
           conteo_1: counts.c1 ?? '',
           conteo_2: counts.c2 ?? '',
           conteo_3: counts.c3 ?? '',
@@ -281,7 +286,9 @@ export function useExportToExcel() {
         { key: 'ubicacion', label: 'Ubicación' },
         { key: 'detalle', label: 'Detalle' },
         { key: 'subcategoria', label: 'Subcategoría' },
-        { key: 'cant_erp', label: 'Cant. ERP' },
+        { key: 'bodega', label: 'Bodega' },
+        { key: 'cant_erp', label: 'Cant. ERP bodega' },
+        { key: 'cant_erp_total', label: 'Cant. ERP total' },
         { key: 'conteo_1', label: 'Conteo 1' },
         { key: 'conteo_2', label: 'Conteo 2' },
         { key: 'conteo_3', label: 'Conteo 3' },

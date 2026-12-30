@@ -10,6 +10,10 @@ import {
 import { Button } from '@/components/ui/button';
 import { Printer } from 'lucide-react';
 
+import { useInventory } from '@/contexts/InventoryContext';
+import { useCompartidas } from '@/hooks/useCompartidas';
+import { marcaPlanilla } from '@/lib/compartidas';
+
 export interface BulkLocationItem {
   id: string;
   master_reference: string;
@@ -55,9 +59,11 @@ interface SheetsProps {
   roundLabel: string;
   today: string;
   isLast: (index: number) => boolean;
+  /** Número de ubicaciones de la referencia en la misma bodega de auditoría, por ubicación. */
+  compartidas?: Map<string, { n_ubicaciones: number }>;
 }
 
-const Sheets: React.FC<SheetsProps> = ({ groups, roundLabel, today, isLast }) => (
+const Sheets: React.FC<SheetsProps> = ({ groups, roundLabel, today, isLast, compartidas }) => (
   <>
     {groups.map((group, groupIndex) => (
       <div
@@ -117,7 +123,12 @@ const Sheets: React.FC<SheetsProps> = ({ groups, roundLabel, today, isLast }) =>
               <tr key={loc.id} className="border-b border-muted print:break-inside-avoid">
                 <td className="py-2 px-1">{index + 1}</td>
                 <td className="py-2 px-1">{loc.inventory_master?.material_type || '-'}</td>
-                <td className="py-2 px-1 font-medium">{loc.master_reference}</td>
+                <td className="py-2 px-1 font-medium">
+                  {loc.master_reference}
+                  {marcaPlanilla(compartidas?.get(loc.id)?.n_ubicaciones) && (
+                    <div className="text-[10px] font-normal italic">{marcaPlanilla(compartidas?.get(loc.id)?.n_ubicaciones)}</div>
+                  )}
+                </td>
                 <td className="py-2 px-1">{loc.subcategoria || '-'}</td>
                 <td className="py-2 px-1 text-xs max-w-[100px] truncate">{loc.observaciones || '-'}</td>
                 <td className="py-2 px-1">{loc.location_name || '-'}</td>
@@ -151,6 +162,9 @@ const BulkPrintableSheets: React.FC<BulkPrintableSheetsProps> = ({
   roundNumber,
 }) => {
   const today = new Date().toLocaleDateString('es-CO');
+  const { inventoryId } = useInventory();
+  const { data: datosCompartidas } = useCompartidas(inventoryId, open || groups.length > 0);
+  const compartidas = datosCompartidas?.porUbicacion;
   const roundLabel = getRoundLabel(roundNumber);
   const totalItems = groups.reduce((acc, g) => acc + g.locations.length, 0);
   const isLast = (i: number) => i === groups.length - 1;
@@ -161,7 +175,7 @@ const BulkPrintableSheets: React.FC<BulkPrintableSheetsProps> = ({
       {groups.length > 0 &&
         createPortal(
           <div id="bulk-print-root" aria-hidden="true">
-            <Sheets groups={groups} roundLabel={roundLabel} today={today} isLast={isLast} />
+            <Sheets groups={groups} roundLabel={roundLabel} today={today} isLast={isLast} compartidas={compartidas} />
           </div>,
           document.body
         )}
@@ -175,7 +189,7 @@ const BulkPrintableSheets: React.FC<BulkPrintableSheetsProps> = ({
           </DialogHeader>
 
           <div>
-            <Sheets groups={groups} roundLabel={roundLabel} today={today} isLast={isLast} />
+            <Sheets groups={groups} roundLabel={roundLabel} today={today} isLast={isLast} compartidas={compartidas} />
           </div>
 
           <div className="flex justify-end mt-4">
