@@ -2508,6 +2508,10 @@ export type Database = {
       }
       simulacion__q: { Args: { e: number; f: number }; Returns: number }
       simulacion_activa: { Args: { _inventory_id: string }; Returns: Json }
+      simulacion_completar: {
+        Args: { _actor: string; _inventory_id: string }
+        Returns: Json
+      }
       simulacion_generar: {
         Args: { _actor: string; _inventory_id: string; _semilla: number }
         Returns: Json
