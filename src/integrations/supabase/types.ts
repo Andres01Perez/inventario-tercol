@@ -1664,6 +1664,96 @@ export type Database = {
         }
         Relationships: []
       }
+      simulacion_items: {
+        Row: {
+          created_at: string
+          datos: Json | null
+          id: number
+          item_id: string | null
+          lote_id: string
+          referencia: string | null
+          tipo: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          datos?: Json | null
+          id?: never
+          item_id?: string | null
+          lote_id: string
+          referencia?: string | null
+          tipo: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          datos?: Json | null
+          id?: never
+          item_id?: string | null
+          lote_id?: string
+          referencia?: string | null
+          tipo?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "simulacion_items_lote_id_fkey"
+            columns: ["lote_id"]
+            isOneToOne: false
+            referencedRelation: "simulacion_lotes"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      simulacion_lotes: {
+        Row: {
+          borrado_at: string | null
+          borrado_por: string | null
+          creado_por: string
+          created_at: string
+          estado: string
+          id: string
+          inventory_id: string
+          resumen: NonNullable<Json>
+          semilla: number
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          borrado_at?: string | null
+          borrado_por?: string | null
+          creado_por: string
+          created_at?: string
+          estado?: string
+          id?: string
+          inventory_id: string
+          resumen?: NonNullable<Json>
+          semilla: number
+          updated_at?: string
+        }
+        Update: {
+          borrado_at?: string | null
+          borrado_por?: string | null
+          creado_por?: string
+          created_at?: string
+          estado?: string
+          id?: string
+          inventory_id?: string
+          resumen?: NonNullable<Json>
+          semilla?: number
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "simulacion_lotes_inventory_id_fkey"
+            columns: ["inventory_id"]
+            isOneToOne: false
+            referencedRelation: "inventories"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       task_statuses: {
         Row: {
           is_final: boolean | null
@@ -2384,6 +2474,13 @@ export type Database = {
       }
       show_limit: { Args: Record<PropertyKey, never>; Returns: number }
       show_trgm: { Args: { "": string }; Returns: string[] }
+      simulacion__q: { Args: { e: number; f: number }; Returns: number }
+      simulacion_activa: { Args: { _inventory_id: string }; Returns: Json }
+      simulacion_generar: {
+        Args: { _actor: string; _inventory_id: string; _semilla: number }
+        Returns: Json
+      }
+      simulacion_limpiar: { Args: { _inventory_id: string }; Returns: Json }
       ubicaciones_duplicadas_base: {
         Args: { _inventory_id: string }
         Returns: {
