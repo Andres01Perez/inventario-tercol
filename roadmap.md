@@ -13,7 +13,8 @@
 - [ ] Líder Proveedores: cuando exista la cuenta de analista.documental@tercol.com.co con el rol y un proveedor asignado, recorrer con "Ver como" la entrada directa y el conteo (hoy no hay ningún usuario con el rol; los permisos del servidor ya se probaron)
 
 ## Simulación aprobada en Prueba
-- [ ] Ensayo reversible: generación, seguridad del borrado y comparación exacta.
-- [ ] Generar el lote solo en Prueba y verificar Dashboard/Valorización y pendientes de A Montar.
-- [ ] Entregar resumen, 10 ejemplos y Excel de verificación; conservar la simulación activa.
-- [ ] Pruebas automáticas, comprobación del botón y publicación de los cambios.
+- [x] Ensayo reversible: generación, seguridad del borrado y comparación exacta (29 tablas incluidas fechas).
+- [x] Generar el lote solo en Prueba y verificar Dashboard/Valorización y pendientes de A Montar; discrepancias de indicadores documentadas, sin cambiar cálculos.
+- [x] Preparar resumen, 10 ejemplos y Excel de verificación; conservar la simulación activa.
+- [x] 167 pruebas y comprobación del botón, de 10 ejemplos, Críticos e Ir a pendientes.
+- [ ] Publicación: espera al usuario; el nuevo botón aún no está en la versión publicada.
