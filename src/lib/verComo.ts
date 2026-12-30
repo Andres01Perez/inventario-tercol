@@ -51,6 +51,7 @@ export const RPC_LECTURA = new Set<string>([
   'referencias_parecidas', 'reporte_ubicaciones_duplicadas', 'resolver_referencia',
   'ubicaciones_movibles', 'usuario_con_rol', 'valorizacion_bodega', 'valorizacion_resumen', 'simulacion_activa',
   'referencias_sin_ubicacion', 'ubicaciones_compartidas',
+  'a_montar_proveedores', 'a_montar_fuente_proveedores', 'valorizacion_matriz', 'valorizacion_proveedores',
 ]);
 
 export type Peticion = 'lectura' | 'escritura' | 'ajena';

@@ -23,6 +23,8 @@ export interface AMontarPendiente {
   estado: string;
   ronda: number | null;
   ubicaciones_sin_conteo: number;
+  /** Solo en filas de la Zona Proveedores. */
+  proveedor?: string | null;
 }
 
 export interface AMontarControl {
@@ -35,7 +37,13 @@ export interface AMontarControl {
   cerrados_forzados: number;
   bloqueantes: number;
   filas_proveedores: number;
+  /** Unidades de la hoja PROVEEDORES según el servidor. */
+  total_proveedores?: number;
+  /** 'zona' = Zona Proveedores del inventario; 'listado' = respaldo importado. */
+  fuente_proveedores?: FuenteProveedores | null;
 }
+
+export type FuenteProveedores = 'zona' | 'listado';
 
 export interface ProveedorRow {
   referencia: string;
@@ -69,6 +77,7 @@ export const BODEGA_LABEL: Record<string, string> = {
   almacen: 'Almacén',
   planta: 'Planta',
   pt: 'PT',
+  proveedores: 'Proveedores',
 };
 
 const TOLERANCIA = 0.0001;
@@ -127,7 +136,7 @@ function repetidas(refs: string[]): number {
 const fmt = (n: number) => n.toLocaleString('es-CO', { maximumFractionDigits: 4 });
 
 /** Devuelve los motivos por los que NO se puede descargar; vacío = cuadra. */
-export function verificarCuadreMpPp(rows: AMontarMpPpRow[], control: AMontarControl): string[] {
+export function verificarCuadreMpPp(rows: AMontarMpPpRow[], control: AMontarControl, proveedores?: ProveedorRow[]): string[] {
   const errores: string[] = [];
   if (control.bloqueantes > 0) errores.push(`Hay ${control.bloqueantes} referencias sin cerrar.`);
   if (rows.length !== control.filas_maestra) {
@@ -142,6 +151,19 @@ export function verificarCuadreMpPp(rows: AMontarMpPpRow[], control: AMontarCont
   const suma = rows.reduce((s, r) => s + num(r.cant_almacen) + num(r.cant_planta), 0);
   if (Math.abs(suma - control.total_unidades) > TOLERANCIA) {
     errores.push(`Suma del archivo: ${fmt(suma)} unidades. Total a montar de Valorización: ${fmt(control.total_unidades)}.`);
+  }
+  if (proveedores) {
+    if (proveedores.length !== control.filas_proveedores) {
+      errores.push(`Hoja PROVEEDORES: ${proveedores.length} filas. Validadas en proveedores: ${control.filas_proveedores}.`);
+    }
+    const sumaProv = proveedores.reduce((s, p) => s + num(p.cantidad), 0);
+    if (control.total_proveedores !== undefined && Math.abs(sumaProv - control.total_proveedores) > TOLERANCIA) {
+      errores.push(`Hoja PROVEEDORES: ${fmt(sumaProv)} unidades. Validado en proveedores: ${fmt(control.total_proveedores)}.`);
+    }
+    if (control.fuente_proveedores === 'zona') {
+      const rep = repetidas(proveedores.map((p) => `${p.referencia}|${p.proveedor}`));
+      if (rep > 0) errores.push(`Hay ${rep} filas repetidas de proveedor y referencia.`);
+    }
   }
   return errores;
 }
@@ -172,7 +194,12 @@ export function nombreArchivoAMontar(inventario: string, fecha: Date, ambito: AM
   return `A_Montar_${ambito === 'pt' ? 'PT_' : ''}${limpio}_${f}.xlsx`;
 }
 
-export function rutaAuditoria(p: Pick<AMontarPendiente, 'referencia' | 'familia' | 'bodega'>): string {
+export function rutaAuditoria(p: Pick<AMontarPendiente, 'referencia' | 'familia' | 'bodega'> & { estado?: string }): string {
+  if (p.bodega === 'proveedores') {
+    const q = new URLSearchParams({ q: p.referencia });
+    if (p.estado) q.set('estado', p.estado);
+    return `/superadmin/auditoria/proveedores?${q.toString()}`;
+  }
   const destino = p.bodega === 'almacen' ? 'almacen' : p.bodega === 'planta' ? 'planta' : 'pt';
   const params = new URLSearchParams({ search: p.referencia });
   if (destino !== 'pt') params.set('familia', p.familia);
@@ -196,9 +223,9 @@ export function descargarHojas(hojas: HojaAMontar[], archivo: string) {
 export function hojaPendientes(pendientes: AMontarPendiente[]): HojaAMontar {
   return {
     nombre: 'Sin cerrar',
-    anchos: [24, 10, 12, 14, 8, 30],
+    anchos: [24, 10, 12, 14, 8, 30, 30],
     filas: [
-      ['REFERENCIA', 'FAMILIA', 'BODEGA', 'ESTADO', 'RONDA', 'UBICACIONES SIN CONTEO EN LA RONDA'],
+      ['REFERENCIA', 'FAMILIA', 'BODEGA', 'ESTADO', 'RONDA', 'UBICACIONES SIN CONTEO EN LA RONDA', 'PROVEEDOR'],
       ...pendientes.map((p): Celda[] => [
         p.referencia,
         p.familia,
@@ -206,6 +233,7 @@ export function hojaPendientes(pendientes: AMontarPendiente[]): HojaAMontar {
         ESTADO_LABEL[p.estado] ?? p.estado,
         num(p.ronda),
         num(p.ubicaciones_sin_conteo),
+        p.proveedor ?? '',
       ]),
     ],
   };

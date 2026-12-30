@@ -28,8 +28,9 @@ import {
   fetchAMontarControl,
   fetchAMontarMpPp,
   fetchAMontarPendientes,
+  fetchAMontarProveedores,
   fetchAMontarPt,
-  fetchConteosProveedor,
+  fetchFuenteProveedores,
   registrarExportacionAMontar,
 } from '@/hooks/useAMontar';
 import AMontarPendientesDialog from './AMontarPendientesDialog';
@@ -62,6 +63,13 @@ const ExportarAMontarButton: React.FC<Props> = ({ ambito }) => {
     },
   });
 
+  const { data: fuente = 'listado' } = useQuery({
+    queryKey: ['a-montar', 'fuente-proveedores', inventoryId],
+    enabled: !!inventoryId && role === 'superadmin' && ambito === 'mp_pp',
+    staleTime: 60 * 1000,
+    queryFn: () => fetchFuenteProveedores(inventoryId!),
+  });
+
   // El visualizador no ve acciones que dejan registro: solo el superadmin exporta.
   if (role !== 'superadmin') return null;
   const sinDatos = !conUbicaciones;
@@ -86,10 +94,10 @@ const ExportarAMontarButton: React.FC<Props> = ({ ambito }) => {
       } else {
         const [rows, proveedores, control] = await Promise.all([
           fetchAMontarMpPp(inventoryId),
-          fetchConteosProveedor(inventoryId),
+          fetchAMontarProveedores(inventoryId),
           fetchAMontarControl(inventoryId, 'mp_pp'),
         ]);
-        const errores = verificarCuadreMpPp(rows, control);
+        const errores = verificarCuadreMpPp(rows, control, proveedores);
         if (errores.length > 0) { setDescuadre(errores); return; }
         await registrarExportacionAMontar(inventoryId, ambito, archivo);
         descargarHojas(buildHojasMpPp(rows, proveedores), archivo);
@@ -128,7 +136,7 @@ const ExportarAMontarButton: React.FC<Props> = ({ ambito }) => {
           <DialogHeader>
             <DialogTitle>No se descargó: los totales no cuadran</DialogTitle>
             <DialogDescription>
-              El archivo debe tener una fila por cada referencia de la maestra y sumar lo mismo que el total a montar.
+              El archivo debe tener una fila por cada referencia de la maestra y sumar lo mismo que el total a montar; la hoja PROVEEDORES debe sumar lo validado en proveedores.
             </DialogDescription>
           </DialogHeader>
           <ul className="list-disc pl-5 space-y-1 text-sm text-destructive">
@@ -141,7 +149,7 @@ const ExportarAMontarButton: React.FC<Props> = ({ ambito }) => {
       </Dialog>
 
       {importOpen && inventoryId && (
-        <ImportarProveedoresDialog open={importOpen} onOpenChange={setImportOpen} inventoryId={inventoryId} />
+        <ImportarProveedoresDialog open={importOpen} onOpenChange={setImportOpen} inventoryId={inventoryId} zonaActiva={fuente === 'zona'} />
       )}
     </>
   );

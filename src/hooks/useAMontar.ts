@@ -5,6 +5,7 @@ import type {
   AMontarMpPpRow,
   AMontarPendiente,
   AMontarPtRow,
+  FuenteProveedores,
   ProveedorRow,
 } from '@/lib/aMontar';
 
@@ -38,6 +39,8 @@ export async function fetchAMontarControl(inventoryId: string, ambito: AMontarAm
     cerrados_forzados: Number(r.cerrados_forzados ?? 0),
     bloqueantes: Number(r.bloqueantes ?? 0),
     filas_proveedores: Number(r.filas_proveedores ?? 0),
+    total_proveedores: Number(r.total_proveedores ?? 0),
+    fuente_proveedores: (r.fuente_proveedores as FuenteProveedores | null) ?? null,
   };
 }
 
@@ -52,6 +55,7 @@ export async function fetchAMontarPendientes(inventoryId: string, ambito: AMonta
     estado: r.estado,
     ronda: r.ronda,
     ubicaciones_sin_conteo: Number(r.ubicaciones_sin_conteo ?? 0),
+    proveedor: r.proveedor ?? null,
   }));
 }
 
@@ -73,6 +77,20 @@ export async function fetchAMontarPt(inventoryId: string): Promise<AMontarPtRow[
     supabase.rpc('a_montar_pt', { _inventory_id: inventoryId }).range(from, to),
   );
   return rows.map((r) => ({ referencia: r.referencia, cantidad: Number(r.cantidad ?? 0), forzado: Boolean(r.forzado) }));
+}
+
+/** Hoja PROVEEDORES: Zona Proveedores del inventario; si no tiene, el listado importado. */
+export async function fetchAMontarProveedores(inventoryId: string): Promise<ProveedorRow[]> {
+  const rows = await fetchAllPages((from, to) =>
+    supabase.rpc('a_montar_proveedores', { _inventory_id: inventoryId }).range(from, to),
+  );
+  return rows.map((r) => ({ referencia: r.referencia, cantidad: Number(r.cantidad ?? 0), proveedor: r.proveedor }));
+}
+
+export async function fetchFuenteProveedores(inventoryId: string): Promise<FuenteProveedores> {
+  const { data, error } = await supabase.rpc('a_montar_fuente_proveedores', { _inventory_id: inventoryId });
+  if (error) throw new Error(error.message);
+  return data === 'zona' ? 'zona' : 'listado';
 }
 
 export async function fetchConteosProveedor(inventoryId: string): Promise<ProveedorRow[]> {

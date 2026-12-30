@@ -1,4 +1,5 @@
 import React, { useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { AlertTriangle, CheckCircle2, Download, Loader2, Upload } from 'lucide-react';
@@ -27,9 +28,11 @@ interface Props {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   inventoryId: string;
+  /** El inventario tiene Zona Proveedores: la hoja PROVEEDORES sale de allí y este listado no se usa. */
+  zonaActiva?: boolean;
 }
 
-const ImportarProveedoresDialog: React.FC<Props> = ({ open, onOpenChange, inventoryId }) => {
+const ImportarProveedoresDialog: React.FC<Props> = ({ open, onOpenChange, inventoryId, zonaActiva = false }) => {
   const queryClient = useQueryClient();
   const fileRef = useRef<HTMLInputElement>(null);
   const [fileName, setFileName] = useState('');
@@ -113,6 +116,19 @@ const ImportarProveedoresDialog: React.FC<Props> = ({ open, onOpenChange, invent
           </DialogDescription>
         </DialogHeader>
 
+        {zonaActiva && (
+          <div role="alert" className="flex items-start gap-2 rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-sm">
+            <AlertTriangle className="w-4 h-4 mt-0.5 shrink-0 text-amber-600" />
+            <p>
+              Este listado ya no se usa en este inventario: la hoja PROVEEDORES sale de lo validado en la Zona Proveedores.
+              Solo sirve de respaldo para inventarios sin Zona Proveedores.{' '}
+              <Link to="/superadmin/auditoria/proveedores" className="underline font-medium" onClick={() => onOpenChange(false)}>
+                Ir a Auditoría Proveedores
+              </Link>
+            </p>
+          </div>
+        )}
+
         <div className="flex flex-wrap items-center gap-2 text-sm">
           <span className="text-muted-foreground">
             {isLoading ? 'Consultando listado actual...' : `Listado actual: ${actuales.length} filas`}
@@ -128,7 +144,7 @@ const ImportarProveedoresDialog: React.FC<Props> = ({ open, onOpenChange, invent
         </div>
 
         <input ref={fileRef} type="file" accept=".xlsx,.xls" className="hidden" onChange={onFile} />
-        <Button variant="outline" onClick={() => fileRef.current?.click()} disabled={busy}>
+        <Button variant="outline" onClick={() => fileRef.current?.click()} disabled={busy || zonaActiva}>
           {busy ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Upload className="w-4 h-4 mr-2" />}
           {fileName ? `Cambiar archivo (${fileName})` : 'Seleccionar archivo'}
         </Button>
@@ -193,7 +209,7 @@ const ImportarProveedoresDialog: React.FC<Props> = ({ open, onOpenChange, invent
 
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)} disabled={busy}>Cancelar</Button>
-          <Button onClick={guardar} disabled={busy || !preview || conErrores || preview.validas.length === 0}>
+          <Button onClick={guardar} disabled={busy || zonaActiva || !preview || conErrores || preview.validas.length === 0}>
             {actuales.length > 0 ? 'Reemplazar listado' : 'Guardar proveedores'}
           </Button>
         </DialogFooter>

@@ -88,6 +88,24 @@ describe('aMontar', () => {
     expect(verificarCuadrePt(pt.slice(0, 1), c).length).toBe(1);
   });
 
+  it('hoja PROVEEDORES: debe cuadrar con lo validado en la Zona Proveedores', () => {
+    const c = { ...control, filas_proveedores: 2, total_proveedores: 12.5, fuente_proveedores: 'zona' as const };
+    const prov = [
+      { referencia: 'ZINC', cantidad: 10, proveedor: 'P1' },
+      { referencia: 'ZINC', cantidad: 2.5, proveedor: 'P2' },
+    ];
+    expect(verificarCuadreMpPp(rows, c, prov)).toEqual([]);
+    expect(verificarCuadreMpPp(rows, c, prov.slice(0, 1)).length).toBe(2);
+    expect(verificarCuadreMpPp(rows, { ...c, total_proveedores: 13 }, prov).length).toBe(1);
+    expect(verificarCuadreMpPp(rows, c, [prov[0], { ...prov[0], cantidad: 2.5 }]).length).toBe(1);
+    expect(buildHojasMpPp(rows, prov)[2].filas).toEqual([['REFERENCIA', 'CANTIDAD', 'PROVEEDOR'], ['ZINC', 10, 'P1'], ['ZINC', 2.5, 'P2']]);
+  });
+
+  it('una fila de proveedores sin cerrar lleva a Auditoría Proveedores filtrada', () => {
+    expect(rutaAuditoria({ referencia: 'AL 372', familia: 'MP', bodega: 'proveedores', estado: 'conflicto' }))
+      .toBe('/superadmin/auditoria/proveedores?q=AL+372&estado=conflicto');
+  });
+
   it('nombres de archivo y ruta del botón Ir', () => {
     const f = new Date(2026, 11, 11);
     expect(nombreArchivoAMontar('Semestral 2026-1', f, 'mp_pp')).toBe('A_Montar_Semestral_2026-1_2026-12-11.xlsx');

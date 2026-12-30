@@ -3,13 +3,14 @@ import { useReferenciasCreadas } from '@/hooks/useReferenciasCreadas';
 import { etiquetaNueva } from '@/lib/referenciaNueva';
 import { useNavigate } from 'react-router-dom';
 import { useInventory } from '@/contexts/InventoryContext';
-import { useValorizacion, useValorizacionResumen } from '@/hooks/useValorizacion';
+import { useValorizacion, useValorizacionMatriz, useValorizacionProveedores, useValorizacionResumen } from '@/hooks/useValorizacion';
 import {
-  buildMatrixFromServer,
+  BodegaMatriz,
+  BODEGA_MATRIZ_LABEL,
   checkValorizacionIntegrity,
   computeRisks,
-  summarizeFromServer,
-  ValorizacionBodega,
+  resumenDeMatriz,
+  segmentosMatriz,
   ValorizacionFamilia,
 } from '@/lib/valorizacion';
 import { buildValorizacionWorkbook, downloadBlob, valorizacionFileName } from '@/lib/valorizacionExport';
@@ -22,7 +23,27 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { ArrowDownUp, CheckCircle2, Download, AlertTriangle, Loader2, Search } from 'lucide-react';
 
-type BodegaFilter = 'all' | ValorizacionBodega;
+type BodegaFilter = 'all' | BodegaMatriz;
+
+/** Fila de la tabla de detalle: una bodega de auditoría o un proveedor. */
+interface FilaDetalle {
+  key: string;
+  referencia: string;
+  familia: ValorizacionFamilia;
+  bodega: BodegaMatriz;
+  proveedor?: string;
+  estado: string;
+  ajuste: boolean;
+  motivo?: string | null;
+  soporte?: string | null;
+  erp: number;
+  cant: number;
+  costo_u: number;
+  sin_costo: boolean;
+  valor_inicial: number;
+  valor_a_montar: number;
+  dif_valor: number;
+}
 type FamiliaFilter = 'all' | ValorizacionFamilia;
 type SignFilter = 'all' | 'neg' | 'pos' | 'zero';
 
@@ -37,6 +58,9 @@ const ValorizacionPanel: React.FC = () => {
     isLoading: isLoadingResumen,
     error: errorResumen,
   } = useValorizacionResumen(inventoryId);
+  const { data: matrizRows = [], isLoading: isLoadingMatriz, error: errorMatriz } = useValorizacionMatriz(inventoryId);
+  const { data: provRows = [], isLoading: isLoadingProv, error: errorProv } = useValorizacionProveedores(inventoryId);
+  const hayProveedores = matrizRows.some((m) => m.bodega === 'proveedores');
 
   const [bodega, setBodega] = useState<BodegaFilter>('all');
   const [familia, setFamilia] = useState<FamiliaFilter>('all');
@@ -76,21 +100,44 @@ const ValorizacionPanel: React.FC = () => {
     [rows, bodega, familia]
   );
 
-  const resumen = useMemo(
-    () => summarizeFromServer(resumenRows, bodega, familia),
-    [resumenRows, bodega, familia]
+  const scopedProv = useMemo(
+    () => provRows.filter((r) => (bodega === 'all' || bodega === 'proveedores') && (familia === 'all' || r.familia === familia)),
+    [provRows, bodega, familia]
   );
-  const matrix = useMemo(() => buildMatrixFromServer(resumenRows), [resumenRows]);
+
+  // Tarjetas y matriz salen del servidor, con Proveedores incluido.
+  const resumen = useMemo(() => resumenDeMatriz(matrizRows, bodega, familia), [matrizRows, bodega, familia]);
+  const matrix = useMemo(() => segmentosMatriz(matrizRows), [matrizRows]);
   const integrity = useMemo(
     () => checkValorizacionIntegrity(rows, resumenRows),
     [rows, resumenRows]
   );
-  const risks = useMemo(() => computeRisks(scopedRows), [scopedRows]);
+  const risks = useMemo(() => {
+    const r = computeRisks(scopedRows);
+    for (const p of scopedProv) {
+      if (p.estado === 'pendiente' || p.estado === 'conflicto') { r.abiertasRefs += 1; r.abiertasValorInicial += p.valor_inicial; }
+      if (p.sin_costo && p.cant_a_montar !== p.erp) r.descuadreSinCostoRefs += 1;
+    }
+    return r;
+  }, [scopedRows, scopedProv]);
 
   const tableRows = useMemo(() => {
     const q = search.trim().toLowerCase();
-    const filtered = scopedRows.filter((r) => {
-      if (q && !r.referencia.toLowerCase().includes(q)) return false;
+    const todas: FilaDetalle[] = [
+      ...scopedRows.map((r): FilaDetalle => ({
+        key: `${r.bodega}-${r.referencia}`, referencia: r.referencia, familia: r.familia, bodega: r.bodega, estado: r.estado,
+        ajuste: r.origen === 'ajuste_cierre', motivo: r.motivo_ajuste, soporte: r.soporte_ajuste,
+        erp: r.erp_bodega, cant: r.cant_a_montar, costo_u: r.costo_u, sin_costo: r.sin_costo,
+        valor_inicial: r.valor_inicial, valor_a_montar: r.valor_a_montar, dif_valor: r.dif_valor,
+      })),
+      ...scopedProv.map((r): FilaDetalle => ({
+        key: `prov-${r.id}`, referencia: r.referencia, familia: r.familia, bodega: 'proveedores', proveedor: r.proveedor, estado: r.estado,
+        ajuste: false, erp: r.erp, cant: r.cant_a_montar, costo_u: r.costo_u, sin_costo: r.sin_costo,
+        valor_inicial: r.valor_inicial, valor_a_montar: r.valor_a_montar, dif_valor: r.dif_valor,
+      })),
+    ];
+    const filtered = todas.filter((r) => {
+      if (q && !r.referencia.toLowerCase().includes(q) && !(r.proveedor ?? '').toLowerCase().includes(q)) return false;
       if (estado !== 'all' && r.estado !== estado) return false;
       if (signo === 'neg' && !(r.dif_valor < 0)) return false;
       if (signo === 'pos' && !(r.dif_valor > 0)) return false;
@@ -102,10 +149,10 @@ const ValorizacionPanel: React.FC = () => {
         ? Math.abs(a.dif_valor) - Math.abs(b.dif_valor)
         : Math.abs(b.dif_valor) - Math.abs(a.dif_valor)
     );
-  }, [scopedRows, search, estado, signo, sortAsc]);
+  }, [scopedRows, scopedProv, search, estado, signo, sortAsc]);
 
-  if (isLoading || isLoadingResumen) return <div className="glass-card p-6 text-sm text-muted-foreground">Calculando valorización...</div>;
-  const loadError = error || errorResumen;
+  if (isLoading || isLoadingResumen || isLoadingMatriz || isLoadingProv) return <div className="glass-card p-6 text-sm text-muted-foreground">Calculando valorización...</div>;
+  const loadError = error || errorResumen || errorMatriz || errorProv;
   if (loadError) return <div className="glass-card p-6 text-sm text-destructive">Error al cargar valorización: {(loadError as Error).message}</div>;
 
   return (
@@ -113,11 +160,12 @@ const ValorizacionPanel: React.FC = () => {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2">
           <Select value={bodega} onValueChange={(v) => setBodega(v as BodegaFilter)}>
-            <SelectTrigger className="w-[150px]"><SelectValue placeholder="Bodega" /></SelectTrigger>
+            <SelectTrigger className="w-[170px]" aria-label="Bodega"><SelectValue placeholder="Bodega" /></SelectTrigger>
             <SelectContent>
-              <SelectItem value="all">Ambas bodegas</SelectItem>
+              <SelectItem value="all">Todas las bodegas</SelectItem>
               <SelectItem value="almacen">Almacén</SelectItem>
               <SelectItem value="planta">Planta</SelectItem>
+              {hayProveedores && <SelectItem value="proveedores">Proveedores</SelectItem>}
             </SelectContent>
           </Select>
           <Select value={familia} onValueChange={(v) => setFamilia(v as FamiliaFilter)}>
@@ -138,6 +186,7 @@ const ValorizacionPanel: React.FC = () => {
           {exporting ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Download className="w-4 h-4 mr-2" />}
           {exporting ? 'Generando…' : 'Exportar Excel'}
         </Button>
+        {hayProveedores && <p className="basis-full text-xs text-muted-foreground text-right">El Excel de valorización trae Almacén y Planta; Proveedores se exporta desde Auditoría Proveedores.</p>}
       </div>
 
       <div
@@ -211,11 +260,14 @@ const ValorizacionPanel: React.FC = () => {
               <TableHead className="text-right">De ajustes</TableHead>
               <TableHead className="text-right">Dif. Negativa</TableHead>
               <TableHead className="text-right">Dif. Positiva</TableHead>
+              <TableHead className="text-right">Auditadas</TableHead>
+              <TableHead className="text-right">Forzadas</TableHead>
+              <TableHead className="text-right">Abiertas</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {matrix.map((m) => (
-              <TableRow key={m.label}>
+              <TableRow key={m.label} className={m.total ? 'font-semibold border-t-2 border-border' : undefined}>
                 <TableCell className="font-medium">{m.label}</TableCell>
                 <TableCell className="text-right">{m.resumen.refs}</TableCell>
                 <TableCell className="text-right">{formatMoney(m.resumen.totalInicial)}</TableCell>
@@ -223,6 +275,9 @@ const ValorizacionPanel: React.FC = () => {
                 <TableCell className="text-right">{formatMoney(m.resumen.valorAjustes)}</TableCell>
                 <TableCell className="text-right text-red-600 dark:text-red-400">{formatSignedMoney(m.resumen.difNegativa)}</TableCell>
                 <TableCell className="text-right text-green-600 dark:text-green-400">{formatSignedMoney(m.resumen.difPositiva)}</TableCell>
+                <TableCell className="text-right">{m.resumen.auditadas}</TableCell>
+                <TableCell className="text-right">{m.resumen.forzadas}</TableCell>
+                <TableCell className="text-right">{m.resumen.abiertas}</TableCell>
               </TableRow>
             ))}
           </TableBody>
@@ -248,7 +303,7 @@ const ValorizacionPanel: React.FC = () => {
         <div className="flex flex-wrap items-center gap-2">
           <div className="relative flex-1 min-w-[200px]">
             <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
-            <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Buscar referencia..." className="pl-9" />
+            <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Buscar referencia o proveedor..." className="pl-9" />
           </div>
           <Select value={estado} onValueChange={setEstado}>
             <SelectTrigger className="w-[150px]"><SelectValue placeholder="Estado" /></SelectTrigger>
@@ -296,19 +351,21 @@ const ValorizacionPanel: React.FC = () => {
             <TableBody>
               {tableRows.slice(0, 300).map((r) => (
                 <TableRow
-                  key={`${r.bodega}-${r.referencia}`}
+                  key={r.key}
                   className="cursor-pointer hover:bg-muted/50"
-                  onClick={() => navigate(`/superadmin/auditoria/${r.bodega}?q=${encodeURIComponent(r.referencia)}&familia=${r.familia}`)}
+                  onClick={() => navigate(r.bodega === 'proveedores'
+                    ? `/superadmin/auditoria/proveedores?q=${encodeURIComponent(r.referencia)}`
+                    : `/superadmin/auditoria/${r.bodega}?q=${encodeURIComponent(r.referencia)}&familia=${r.familia}`)}
                 >
                   <TableCell className="font-medium break-all">{r.referencia}
-                    {refsCreadas.has(r.referencia) && <Badge variant="outline" className="block w-fit mt-1 text-xs border-amber-500/40 text-amber-700 dark:text-amber-400">{etiquetaNueva(r.sin_costo ? null : r.costo_u)}</Badge>}
+                    {r.bodega !== 'proveedores' && refsCreadas.has(r.referencia) && <Badge variant="outline" className="block w-fit mt-1 text-xs border-amber-500/40 text-amber-700 dark:text-amber-400">{etiquetaNueva(r.sin_costo ? null : r.costo_u)}</Badge>}
                   </TableCell>
                   <TableCell>{r.familia}</TableCell>
-                  <TableCell>{r.bodega === 'almacen' ? 'Almacén' : 'Planta'}</TableCell>
+                  <TableCell>{BODEGA_MATRIZ_LABEL[r.bodega]}{r.proveedor && <span className="block text-xs text-muted-foreground">{r.proveedor}</span>}</TableCell>
                   <TableCell><Badge variant="outline">{r.estado}</Badge></TableCell>
-                  <TableCell title={`${r.motivo_ajuste ?? ''}\n${r.soporte_ajuste ?? ''}`}><Badge variant="outline">{r.origen === 'ajuste_cierre' ? 'Ajuste de cierre' : 'Validado'}</Badge>{r.motivo_ajuste && <p className="text-xs text-muted-foreground">{r.motivo_ajuste}</p>}</TableCell>
-                  <TableCell className="text-right">{formatQty(r.erp_bodega)}</TableCell>
-                  <TableCell className="text-right">{formatQty(r.cant_a_montar)}</TableCell>
+                  <TableCell title={`${r.motivo ?? ''}\n${r.soporte ?? ''}`}><Badge variant="outline">{r.ajuste ? 'Ajuste de cierre' : 'Validado'}</Badge>{r.motivo && <p className="text-xs text-muted-foreground">{r.motivo}</p>}</TableCell>
+                  <TableCell className="text-right">{formatQty(r.erp)}</TableCell>
+                  <TableCell className="text-right">{formatQty(r.cant)}</TableCell>
                   <TableCell className="text-right">{r.sin_costo ? <span className="text-amber-600">Sin costo</span> : formatMoney(r.costo_u)}</TableCell>
                   <TableCell className="text-right">{formatMoney(r.valor_inicial)}</TableCell>
                   <TableCell className="text-right">{formatMoney(r.valor_a_montar)}</TableCell>

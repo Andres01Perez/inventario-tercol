@@ -5,6 +5,9 @@ import {
   sortDetailForExport,
   summarizeFromServer,
   summarizeValorizacion,
+  resumenDeMatriz,
+  segmentosMatriz,
+  ValorizacionMatrizRow,
   ValorizacionResumenRow,
   ValorizacionRow,
 } from './valorizacion';
@@ -101,5 +104,35 @@ describe('Ajustes en valorización', () => {
     ];
     expect(summarizeFromServer(rows, 'almacen', 'MP').valorAjustes).toBe(800);
     expect(summarizeFromServer(rows).valorAjustes).toBe(1700);
+  });
+});
+
+describe('matriz con Proveedores', () => {
+  const m = (bodega: ValorizacionMatrizRow['bodega'], familia: 'MP' | 'PP', ini: number, mon: number, aud: number, forz = 0, ab = 0): ValorizacionMatrizRow => ({
+    bodega, familia, referencias: aud + forz + ab, total_inv_inicial: ini, total_inv_a_montar: mon,
+    costo_dif_negativa: Math.min(mon - ini, 0), costo_dif_positiva: Math.max(mon - ini, 0), valor_ajustes_cierre: 0,
+    auditadas: aud, forzadas: forz, abiertas: ab,
+  });
+  const rows = [m('almacen', 'MP', 1000, 900, 3, 1), m('planta', 'PP', 500, 500, 2), m('proveedores', 'MP', 200, 150, 4, 0, 1), m('proveedores', 'PP', 100, 130, 2)];
+
+  it('el total general suma Almacén, Planta y Proveedores', () => {
+    const t = resumenDeMatriz(rows);
+    expect(t.totalInicial).toBe(1800);
+    expect(t.totalAMontar).toBe(1680);
+    expect(t.difNegativa).toBe(-150);
+    expect(t.difPositiva).toBe(30);
+    expect([t.auditadas, t.forzadas, t.abiertas]).toEqual([11, 1, 1]);
+    expect(t.isConsistent).toBe(true);
+  });
+
+  it('Proveedores se filtra como una bodega más y por familia', () => {
+    expect(resumenDeMatriz(rows, 'proveedores').totalAMontar).toBe(280);
+    expect(resumenDeMatriz(rows, 'proveedores', 'PP').refs).toBe(2);
+  });
+
+  it('los segmentos muestran Proveedores solo si el inventario tiene esa zona', () => {
+    expect(segmentosMatriz(rows).map((s) => s.label)).toEqual([
+      'Almacén · MP', 'Almacén · PP', 'Planta · MP', 'Planta · PP', 'Proveedores · MP', 'Proveedores · PP', 'Total general']);
+    expect(segmentosMatriz(rows.slice(0, 2)).map((s) => s.label)).toEqual(['Almacén · MP', 'Almacén · PP', 'Planta · MP', 'Planta · PP', 'Total general']);
   });
 });

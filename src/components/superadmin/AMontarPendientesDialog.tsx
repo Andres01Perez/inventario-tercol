@@ -32,6 +32,7 @@ const AMontarPendientesDialog: React.FC<Props> = ({ open, onOpenChange, pendient
   const [estado, setEstado] = useState('all');
 
   const referencias = useMemo(() => new Set(pendientes.map((p) => p.referencia)).size, [pendientes]);
+  const deProveedores = useMemo(() => pendientes.filter((p) => p.bodega === 'proveedores').length, [pendientes]);
   const familias = useMemo(() => uniq(pendientes.map((p) => p.familia)), [pendientes]);
   const bodegas = useMemo(() => uniq(pendientes.map((p) => p.bodega)), [pendientes]);
   const estados = useMemo(() => uniq(pendientes.map((p) => p.estado)), [pendientes]);
@@ -40,7 +41,7 @@ const AMontarPendientesDialog: React.FC<Props> = ({ open, onOpenChange, pendient
     const t = q.trim().toLowerCase();
     return pendientes.filter(
       (p) =>
-        (!t || p.referencia.toLowerCase().includes(t)) &&
+        (!t || p.referencia.toLowerCase().includes(t) || (p.proveedor ?? '').toLowerCase().includes(t)) &&
         (familia === 'all' || p.familia === familia) &&
         (bodega === 'all' || p.bodega === bodega) &&
         (estado === 'all' || p.estado === estado),
@@ -59,13 +60,14 @@ const AMontarPendientesDialog: React.FC<Props> = ({ open, onOpenChange, pendient
           <DialogTitle>No se puede exportar: {referencias} referencias sin cerrar</DialogTitle>
           <DialogDescription>
             No se descargó nada. Estas referencias siguen en Pendiente, Conflicto o Crítico; al cerrarlas se podrá exportar.
+            {deProveedores > 0 && ` Incluye ${deProveedores} filas de proveedores sin validar.`}
           </DialogDescription>
         </DialogHeader>
 
         <div className="flex flex-wrap items-center gap-2">
           <div className="relative flex-1 min-w-[200px]">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-            <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar referencia..." className="pl-9" />
+            <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar referencia o proveedor..." className="pl-9" />
           </div>
           {familias.length > 1 && (
             <Select value={familia} onValueChange={setFamilia}>
@@ -117,10 +119,10 @@ const AMontarPendientesDialog: React.FC<Props> = ({ open, onOpenChange, pendient
                 </TableRow>
               ) : (
                 filtradas.map((p) => (
-                  <TableRow key={`${p.referencia}|${p.bodega}`}>
+                  <TableRow key={`${p.referencia}|${p.bodega}|${p.proveedor ?? ''}`}>
                     <TableCell className="font-medium break-all">{p.referencia}</TableCell>
                     <TableCell>{p.familia}</TableCell>
-                    <TableCell>{BODEGA_LABEL[p.bodega] ?? p.bodega}</TableCell>
+                    <TableCell>{BODEGA_LABEL[p.bodega] ?? p.bodega}{p.proveedor && <span className="block text-xs text-muted-foreground">{p.proveedor}</span>}</TableCell>
                     <TableCell><Badge variant="outline">{ESTADO_LABEL[p.estado] ?? p.estado}</Badge></TableCell>
                     <TableCell className="text-right">{p.ronda ?? '-'}</TableCell>
                     <TableCell className="text-right">{p.ubicaciones_sin_conteo}</TableCell>

@@ -207,3 +207,91 @@ export function buildMatrix(rows: ValorizacionRow[]) {
     ),
   }));
 }
+
+
+/* ---------- Matriz con todas las bodegas (Almacén, Planta y Proveedores) ---------- */
+
+export type BodegaMatriz = ValorizacionBodega | 'proveedores';
+
+/** Una fila por bodega + familia, calculada en el servidor (`valorizacion_matriz`). */
+export interface ValorizacionMatrizRow {
+  bodega: BodegaMatriz;
+  familia: ValorizacionFamilia;
+  referencias: number;
+  total_inv_inicial: number;
+  total_inv_a_montar: number;
+  costo_dif_negativa: number;
+  costo_dif_positiva: number;
+  valor_ajustes_cierre: number;
+  auditadas: number;
+  forzadas: number;
+  abiertas: number;
+}
+
+export interface ResumenMatriz extends ValorizacionResumen {
+  auditadas: number;
+  forzadas: number;
+  abiertas: number;
+}
+
+export const BODEGA_MATRIZ_LABEL: Record<BodegaMatriz, string> = {
+  almacen: 'Almacén',
+  planta: 'Planta',
+  proveedores: 'Proveedores',
+};
+
+export function resumenDeMatriz(
+  rows: ValorizacionMatrizRow[],
+  bodega: BodegaMatriz | 'all' = 'all',
+  familia: ValorizacionFamilia | 'all' = 'all',
+): ResumenMatriz {
+  const r: ResumenMatriz = {
+    refs: 0, totalInicial: 0, totalAMontar: 0, difNegativa: 0, difPositiva: 0, valorAjustes: 0,
+    checkDiff: 0, isConsistent: true, auditadas: 0, forzadas: 0, abiertas: 0,
+  };
+  for (const m of rows) {
+    if (bodega !== 'all' && m.bodega !== bodega) continue;
+    if (familia !== 'all' && m.familia !== familia) continue;
+    r.refs += m.referencias;
+    r.totalInicial += m.total_inv_inicial;
+    r.totalAMontar += m.total_inv_a_montar;
+    r.difNegativa += m.costo_dif_negativa;
+    r.difPositiva += m.costo_dif_positiva;
+    r.valorAjustes += m.valor_ajustes_cierre;
+    r.auditadas += m.auditadas;
+    r.forzadas += m.forzadas;
+    r.abiertas += m.abiertas;
+  }
+  r.checkDiff = (r.totalAMontar - r.totalInicial) - (r.difNegativa + r.difPositiva);
+  r.isConsistent = Math.abs(r.checkDiff) < 0.01;
+  return r;
+}
+
+/** Segmentos de la matriz en orden fijo, más el total general. Proveedores sale solo si el inventario tiene esa zona. */
+export function segmentosMatriz(rows: ValorizacionMatrizRow[]): { label: string; total: boolean; resumen: ResumenMatriz }[] {
+  const bodegas: BodegaMatriz[] = ['almacen', 'planta'];
+  if (rows.some((m) => m.bodega === 'proveedores')) bodegas.push('proveedores');
+  const out = bodegas.flatMap((b) =>
+    (['MP', 'PP'] as ValorizacionFamilia[]).map((f) => ({
+      label: `${BODEGA_MATRIZ_LABEL[b]} · ${f}`, total: false, resumen: resumenDeMatriz(rows, b, f),
+    })),
+  );
+  out.push({ label: 'Total general', total: true, resumen: resumenDeMatriz(rows) });
+  return out;
+}
+
+/** Fila de detalle de la bodega Proveedores (`valorizacion_proveedores`). */
+export interface ValorizacionProveedorRow {
+  id: string;
+  proveedor: string;
+  referencia: string;
+  familia: ValorizacionFamilia;
+  erp: number;
+  costo_u: number;
+  sin_costo: boolean;
+  cant_a_montar: number;
+  estado: string;
+  valor_inicial: number;
+  valor_a_montar: number;
+  dif_valor: number;
+}

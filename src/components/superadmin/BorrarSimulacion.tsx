@@ -52,9 +52,9 @@ export default function BorrarSimulacion() {
       <DialogContent onEscapeKeyDown={(e) => { if (limpiar.isPending) e.preventDefault(); }} onPointerDownOutside={(e) => { if (limpiar.isPending) e.preventDefault(); }}>
         <DialogHeader>
           <DialogTitle>Borrar simulación</DialogTitle>
-          <DialogDescription>Se borrarán solo las ubicaciones, conteos y validaciones del lote simulado de {inventory?.nombre}. Las referencias quedarán como estaban antes. Si hubo cambios posteriores, no se borrará nada.</DialogDescription>
+          <DialogDescription>Se borrarán solo las ubicaciones, conteos y validaciones del lote simulado de {inventory?.nombre}, incluidos los conteos ficticios de proveedores. Las referencias quedarán como estaban antes. Si hubo cambios posteriores, no se borrará nada.</DialogDescription>
         </DialogHeader>
-        <p className="text-sm">No se tocan saldos ERP, costos, Zona Proveedores ni otros inventarios.</p>
+        <p className="text-sm">No se tocan saldos ERP, costos, los conteos reales de la Zona Proveedores ni otros inventarios.</p>
         <label htmlFor="confirmar-borrar-simulacion" className="text-sm font-medium">Escribe BORRAR para confirmar</label>
         <Input id="confirmar-borrar-simulacion" value={texto} onChange={(e) => setTexto(e.target.value)} disabled={limpiar.isPending} autoComplete="off" />
         {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
