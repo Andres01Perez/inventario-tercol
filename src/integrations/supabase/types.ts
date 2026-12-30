@@ -2535,6 +2535,10 @@ export type Database = {
         Returns: Json
       }
       simulacion_limpiar: { Args: { _inventory_id: string }; Returns: Json }
+      simulacion_proveedores: {
+        Args: { _actor: string; _inventory_id: string }
+        Returns: Json
+      }
       ubicaciones_compartidas: {
         Args: { _inventory_id: string }
         Returns: {
