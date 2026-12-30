@@ -14,6 +14,7 @@ import AuditoriaKpiPanel, { Bodega } from '@/components/superadmin/AuditoriaKpiP
 import AuditoriaPtKpiPanel from '@/components/superadmin/AuditoriaPtKpiPanel';
 import ValorizacionPanel from '@/components/superadmin/ValorizacionPanel';
 import AjustesCierrePanel from '@/components/superadmin/AjustesCierrePanel';
+import BorrarSimulacion from '@/components/superadmin/BorrarSimulacion';
 import { supabase } from '@/integrations/supabase/client';
 import { useInventory } from '@/contexts/InventoryContext';
 import { Warehouse, Factory, PackageCheck, DollarSign } from 'lucide-react';
@@ -60,6 +61,7 @@ const DashboardAuditoria: React.FC = () => {
     >
       <div className="space-y-4">
         <ReadOnlyBanner />
+        <div className="flex justify-end"><BorrarSimulacion /></div>
 
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="inline-flex rounded-lg border border-border p-1 bg-muted/40">

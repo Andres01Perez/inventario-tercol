@@ -2474,6 +2474,10 @@ export type Database = {
       }
       show_limit: { Args: Record<PropertyKey, never>; Returns: number }
       show_trgm: { Args: { "": string }; Returns: string[] }
+      simulacion__fila: {
+        Args: { _id: string; _inv: string; _ref: string; _tipo: string }
+        Returns: Json
+      }
       simulacion__q: { Args: { e: number; f: number }; Returns: number }
       simulacion_activa: { Args: { _inventory_id: string }; Returns: Json }
       simulacion_generar: {

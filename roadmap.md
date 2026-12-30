@@ -11,3 +11,9 @@
 - [ ] Ubicaciones y pantallas por rol: revisar con sesión de cada rol (superadmin, admin MP, admin PP, líder, visualizador) el menú nuevo, la pestaña Ubicaciones, la vista previa de Importar con la plantilla, Gestión Operativa y la ayuda de líos; tomar las capturas antes/después (no hay sesión desde aquí)
 - [ ] "Ver como": revisar con ubicaciones y conteos reales cargados (en "Prueba" no hay ubicaciones, así que transcripción, Responsables e Impresión masiva solo se vieron vacías)
 - [ ] Líder Proveedores: cuando exista la cuenta de analista.documental@tercol.com.co con el rol y un proveedor asignado, recorrer con "Ver como" la entrada directa y el conteo (hoy no hay ningún usuario con el rol; los permisos del servidor ya se probaron)
+
+## Simulación aprobada en Prueba
+- [ ] Ensayo reversible: generación, seguridad del borrado y comparación exacta.
+- [ ] Generar el lote solo en Prueba y verificar Dashboard/Valorización y pendientes de A Montar.
+- [ ] Entregar resumen, 10 ejemplos y Excel de verificación; conservar la simulación activa.
+- [ ] Pruebas automáticas, comprobación del botón y publicación de los cambios.
