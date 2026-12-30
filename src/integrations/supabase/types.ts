@@ -1931,10 +1931,16 @@ export type Database = {
           filas_mp: number
           filas_pp: number
           filas_proveedores: number
+          fuente_proveedores: string
           total_almacen: number
           total_planta: number
+          total_proveedores: number
           total_unidades: number
         }[]
+      }
+      a_montar_fuente_proveedores: {
+        Args: { _inventory_id: string }
+        Returns: string
       }
       a_montar_mp_pp: {
         Args: { _inventory_id: string }
@@ -1952,9 +1958,21 @@ export type Database = {
           bodega: string
           estado: string
           familia: string
+          proveedor: string
           referencia: string
           ronda: number
           ubicaciones_sin_conteo: number
+        }[]
+      }
+      a_montar_proveedores: {
+        Args: { _inventory_id: string }
+        Returns: {
+          cantidad: number
+          estado: string
+          familia: string
+          fuente: string
+          proveedor: string
+          referencia: string
         }[]
       }
       a_montar_pt: {
@@ -2650,6 +2668,40 @@ export type Database = {
           estado: string
           familia: Database["public"]["Enums"]["material_type"]
           num_ubicaciones: number
+          referencia: string
+          sin_costo: boolean
+          valor_a_montar: number
+          valor_inicial: number
+        }[]
+      }
+      valorizacion_matriz: {
+        Args: { _inventory_id: string }
+        Returns: {
+          abiertas: number
+          auditadas: number
+          bodega: string
+          costo_dif_negativa: number
+          costo_dif_positiva: number
+          familia: string
+          forzadas: number
+          referencias: number
+          total_inv_a_montar: number
+          total_inv_inicial: number
+          valor_ajustes_cierre: number
+        }[]
+      }
+      valorizacion_proveedores: {
+        Args: { _inventory_id: string }
+        Returns: {
+          cant_a_montar: number
+          codigo: string
+          costo_u: number
+          dif_valor: number
+          erp: number
+          estado: string
+          familia: string
+          id: string
+          proveedor: string
           referencia: string
           sin_costo: boolean
           valor_a_montar: number
