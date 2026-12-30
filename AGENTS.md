@@ -1,5 +1,5 @@
 - ERP per audit warehouse: `erp_bodega_ctl` + `inventories.regla_erp` (1 = old, closed; 2 = PP with Control splits like MP), mirror `erpPorBodega`; never `cant_total_erp`; unlocated balance stays `pendiente`; why: history fixed.
-- Shared-reference notices: `ubicaciones_compartidas` + `src/lib/compartidas.ts`, no quantities; why: blind count.
+- Shared-reference notices: `ubicaciones_compartidas` + `src/lib/compartidas.ts`; why: blind count.
 - Closing adjustments use server-side previews and transactional RPCs with before/after snapshots; reversal rejects subsequent changes so neither counts nor later edits can be overwritten.
 - Excel exports that need cell styling or formulas are built with `exceljs`, lazy-imported, from a pure sheet model (`src/lib/valorizacionExport.ts`); plain tabular exports stay on `xlsx`; why: `xlsx` cannot write styles and the model keeps export rules testable.
 - Per-warehouse count rows (one row per reference) come from `src/lib/conteosBodega.ts`; why: Exportar Conteos and the valuation workbook must show the same counts.
